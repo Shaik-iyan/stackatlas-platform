@@ -2,35 +2,149 @@ import prisma from "../config/prisma.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import env from "../config/env.js";
-export const signup =async(req,res)=>{
-    try{
-        const{name,email,password}=req.body;
-        if(!name || !email || !password){
-            return res.status(400).json({
-                message:"All fields are required",
-            });
-        }
-        if(password.length<8){
-            return res.status(400).json({
-                message:"password must be at least 8 charecters",
-            });
-        }
-        const existingUser=await prisma.user.findUnique({
-            where:{email},
-        });
-        if(existingUser){return res.status(409).json({message:"email already registered",});
+import {randomUUID} from "node:crypto";
+export const signup = async (req, res) => {
+  try {
+    const { name, email, password, organizationName } = req.body;
+
+    // 1. Validate user details
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({
+        message: "Name, email and password are required",
+      });
     }
-    const passwordHash=await bcrypt.hash(password,12);
-    const user=await prisma.user.create({
-        data:{name,email,passwordHash,},select:{
-            id:true,name:true,email:true,createdAt:true,
-        },
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: "Password must be at least 8 characters",
+      });
+    }
+
+    // 2. Validate optional organization name
+    if (
+      organizationName !== undefined &&
+      (typeof organizationName !== "string" ||
+        !organizationName.trim())
+    ) {
+      return res.status(400).json({
+        message: "Organization name must be valid",
+      });
+    }
+
+    // 3. Normalize email
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 4. Check existing user
+    const existingUser = await prisma.user.findUnique({
+      where: {
+        email: normalizedEmail,
+      },
     });
-    return res.status(201).json({message:"User registred successfully",user,});
-    }catch(error){
-        console.error("Signup error",error);
-        return res.status(500).json({message:"internal server error",});
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "Email already registered",
+      });
     }
+
+    // 5. Hash password
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    // 6. Create user and optional organization
+    const result = await prisma.$transaction(async (tx) => {
+
+      // Create user
+      const user = await tx.user.create({
+        data: {
+          name: name.trim(),
+          email: normalizedEmail,
+          passwordHash,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+
+      // Normal signup: no organization
+      if (!organizationName) {
+        return {
+          user,
+          organization: null,
+          membership: null,
+        };
+      }
+
+      // Generate organization slug
+      const baseSlug = organizationName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      if (!baseSlug) {
+        throw new Error("Invalid organization name");
+      }
+
+      const slug = `${baseSlug}-${randomUUID().slice(0, 8)}`;
+
+      // Create organization
+      const organization = await tx.organization.create({
+        data: {
+          name: organizationName.trim(),
+          slug,
+        },
+      });
+
+      // Connect user with organization
+      const membership = await tx.organizationMember.create({
+        data: {
+          userId: user.id,
+          organizationId: organization.id,
+          role: "OWNER",
+        },
+      });
+
+      return {
+        user,
+        organization,
+        membership,
+      };
+    });
+
+    // 7. Send response
+    return res.status(201).json({
+      message: result.organization
+        ? "Account and organization created successfully"
+        : "Account created successfully",
+
+      user: result.user,
+      organization: result.organization,
+      membership: result.membership,
+    });
+
+  } catch (error) {
+    console.error("Signup error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        message: "Email or organization identifier already exists",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
 };
 export const login =async(req,res)=>{
     try{
