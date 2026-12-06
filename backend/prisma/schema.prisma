@@ -6,9 +6,386 @@ datasource db {
   provider = "postgresql"
 }
 
-// ===============================
-// ENUMS
-// ===============================
+model User {
+  id               String               @id @default(uuid())
+  name             String
+  email            String               @unique
+  passwordHash     String
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  aiConversations  AiConversation[]
+  apiKeys          ApiKey[]
+  auditLogs        AuditLog[]
+  deployments      Deployment[]
+  documentsCreated Documentation[]
+  incidentUpdates  IncidentUpdate[]
+  notifications    Notification[]
+  memberships      OrganizationMember[]
+  teamMemberships  TeamMember[]
+}
+
+model Organization {
+  id           String               @id @default(uuid())
+  name         String
+  slug         String               @unique
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  apiKeys      ApiKey[]
+  auditLogs    AuditLog[]
+  integrations Integration[]
+  members      OrganizationMember[]
+  projects     Project[]
+  teams        Team[]
+  webhooks     Webhook[]
+}
+
+model OrganizationMember {
+  id             String           @id @default(uuid())
+  userId         String
+  organizationId String
+  role           OrganizationRole @default(DEVELOPER)
+  joinedAt       DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Project {
+  id              String           @id @default(uuid())
+  name            String
+  slug            String
+  description     String?
+  organizationId  String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  aiConversations AiConversation[]
+  documents       Documentation[]
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repositories    Repository[]
+  services        Service[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+}
+
+model Service {
+  id           String          @id @default(uuid())
+  name         String
+  slug         String
+  type         ServiceType     @default(MICROSERVICE)
+  description  String?
+  projectId    String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  deployments  Deployment[]
+  documents    Documentation[]
+  environments Environment[]
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, slug])
+  @@index([projectId])
+}
+
+model Environment {
+  id                     String                  @id @default(uuid())
+  name                   String
+  type                   EnvironmentType
+  baseUrl                String?
+  serviceId              String
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  deploymentEnvironments DeploymentEnvironment[]
+  service                Service                 @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  monitors               Monitor[]
+
+  @@unique([serviceId, type])
+  @@index([serviceId])
+}
+
+model Monitor {
+  id            String         @id @default(uuid())
+  name          String
+  url           String
+  method        String         @default("GET")
+  interval      Int            @default(60)
+  timeout       Int            @default(10)
+  status        MonitorStatus  @default(UNKNOWN)
+  isActive      Boolean        @default(true)
+  environmentId String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  incidents     Incident[]
+  environment   Environment    @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  checks        MonitorCheck[]
+
+  @@index([environmentId])
+  @@index([status])
+}
+
+model MonitorCheck {
+  id           String        @id @default(uuid())
+  status       MonitorStatus
+  responseTime Int?
+  statusCode   Int?
+  errorMessage String?
+  checkedAt    DateTime      @default(now())
+  monitorId    String
+  monitor      Monitor       @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+  @@index([checkedAt])
+}
+
+model Incident {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  status      IncidentStatus   @default(OPEN)
+  severity    IncidentSeverity @default(MEDIUM)
+  startedAt   DateTime         @default(now())
+  resolvedAt  DateTime?
+  monitorId   String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  monitor     Monitor          @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  updates     IncidentUpdate[]
+
+  @@index([monitorId])
+  @@index([status])
+  @@index([severity])
+}
+
+model Team {
+  id             String       @id @default(uuid())
+  name           String
+  description    String?
+  organizationId String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members        TeamMember[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model TeamMember {
+  id       String   @id @default(uuid())
+  userId   String
+  teamId   String
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
+  @@index([teamId])
+}
+
+model Repository {
+  id            String             @id @default(uuid())
+  name          String
+  fullName      String
+  url           String
+  provider      RepositoryProvider @default(GITHUB)
+  description   String?
+  defaultBranch String             @default("main")
+  projectId     String
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  pullRequests  PullRequest[]
+  project       Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, provider, fullName])
+  @@index([projectId])
+}
+
+model Documentation {
+  id          String            @id @default(uuid())
+  title       String
+  content     String
+  type        DocumentationType @default(OTHER)
+  projectId   String
+  serviceId   String?
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  createdBy   User?             @relation(fields: [createdById], references: [id])
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  service     Service?          @relation(fields: [serviceId], references: [id])
+
+  @@index([projectId])
+  @@index([serviceId])
+}
+
+model IncidentUpdate {
+  id         String   @id @default(uuid())
+  message    String
+  incidentId String
+  userId     String?
+  createdAt  DateTime @default(now())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([incidentId, createdAt])
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  action         String
+  resource       String
+  resourceId     String?
+  metadata       Json?
+  organizationId String
+  userId         String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String
+  isRead    Boolean  @default(false)
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model ApiKey {
+  id             String       @id @default(uuid())
+  name           String
+  keyPrefix      String
+  keyHash        String       @unique
+  isActive       Boolean      @default(true)
+  expiresAt      DateTime?
+  lastUsedAt     DateTime?
+  organizationId String
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  createdBy      User?        @relation(fields: [createdById], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model Webhook {
+  id              String       @id @default(uuid())
+  name            String
+  endpointUrl     String
+  secretEncrypted String?
+  events          String[]     @default([])
+  isActive        Boolean      @default(true)
+  organizationId  String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model Deployment {
+  id            String                  @id @default(uuid())
+  version       String?
+  commitSha     String?
+  branch        String?
+  status        DeploymentStatus        @default(PENDING)
+  serviceId     String
+  triggeredById String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime                @default(now())
+  service       Service                 @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  triggeredBy   User?                   @relation(fields: [triggeredById], references: [id])
+  environments  DeploymentEnvironment[]
+
+  @@index([serviceId, createdAt])
+  @@index([status])
+}
+
+model DeploymentEnvironment {
+  id            String           @id @default(uuid())
+  status        DeploymentStatus @default(PENDING)
+  deployedAt    DateTime?
+  errorMessage  String?
+  deploymentId  String
+  environmentId String
+  createdAt     DateTime         @default(now())
+  deployment    Deployment       @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  environment   Environment      @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([deploymentId, environmentId])
+  @@index([environmentId])
+}
+
+model PullRequest {
+  id           String           @id @default(uuid())
+  number       Int
+  title        String
+  url          String
+  state        PullRequestState @default(OPEN)
+  authorName   String?
+  mergedAt     DateTime?
+  repositoryId String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  repository   Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, number])
+  @@index([repositoryId, state])
+}
+
+model AiConversation {
+  id        String      @id @default(uuid())
+  title     String?
+  userId    String
+  projectId String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  project   Project?    @relation(fields: [projectId], references: [id])
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AiMessage[]
+
+  @@index([userId])
+  @@index([projectId])
+}
+
+model AiMessage {
+  id             String         @id @default(uuid())
+  role           AiMessageRole
+  content        String
+  conversationId String
+  createdAt      DateTime       @default(now())
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Integration {
+  id                   String              @id @default(uuid())
+  provider             IntegrationProvider
+  name                 String
+  externalAccountId    String?
+  credentialsEncrypted String?
+  isActive             Boolean             @default(true)
+  config               Json?
+  organizationId       String
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  organization         Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider, name])
+  @@index([organizationId])
+}
 
 enum OrganizationRole {
   OWNER
@@ -103,584 +480,4 @@ enum IntegrationProvider {
   DISCORD
   JIRA
   OTHER
-}
-
-// ===============================
-// 1. USER
-// ===============================
-
-model User {
-  id           String @id @default(uuid())
-  name         String
-  email        String @unique
-  passwordHash String
-
-  memberships      OrganizationMember[]
-  teamMemberships  TeamMember[]
-  documentsCreated Documentation[]
-  incidentUpdates  IncidentUpdate[]
-  auditLogs        AuditLog[]
-  notifications    Notification[]
-  apiKeys          ApiKey[]
-  deployments      Deployment[]
-  aiConversations  AiConversation[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// ===============================
-// 2. ORGANIZATION
-// ===============================
-
-model Organization {
-  id   String @id @default(uuid())
-  name String
-  slug String @unique
-
-  members      OrganizationMember[]
-  projects     Project[]
-  teams        Team[]
-  auditLogs    AuditLog[]
-  apiKeys      ApiKey[]
-  webhooks     Webhook[]
-  integrations Integration[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// ===============================
-// 3. ORGANIZATION MEMBER
-// ===============================
-
-model OrganizationMember {
-  id             String @id @default(uuid())
-  userId         String
-  organizationId String
-
-  role OrganizationRole @default(DEVELOPER)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  joinedAt DateTime @default(now())
-
-  @@unique([userId, organizationId])
-  @@index([organizationId])
-}
-
-// ===============================
-// 4. PROJECT
-// ===============================
-
-model Project {
-  id          String  @id @default(uuid())
-  name        String
-  slug        String
-  description String?
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  services        Service[]
-  repositories    Repository[]
-  documents       Documentation[]
-  aiConversations AiConversation[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([organizationId, slug])
-  @@index([organizationId])
-}
-
-// ===============================
-// 5. SERVICE
-// ===============================
-
-model Service {
-  id          String      @id @default(uuid())
-  name        String
-  slug        String
-  type        ServiceType @default(MICROSERVICE)
-  description String?
-
-  projectId String
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  environments Environment[]
-  deployments  Deployment[]
-  documents    Documentation[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([projectId, slug])
-  @@index([projectId])
-}
-
-// ===============================
-// 6. ENVIRONMENT
-// ===============================
-
-model Environment {
-  id      String          @id @default(uuid())
-  name    String
-  type    EnvironmentType
-  baseUrl String?
-
-  serviceId String
-
-  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-
-  monitors               Monitor[]
-  deploymentEnvironments DeploymentEnvironment[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([serviceId, type])
-  @@index([serviceId])
-}
-
-// ===============================
-// 7. MONITOR
-// ===============================
-
-model Monitor {
-  id     String @id @default(uuid())
-  name   String
-  url    String
-  method String @default("GET")
-
-  interval Int @default(60)
-  timeout  Int @default(10)
-
-  status   MonitorStatus @default(UNKNOWN)
-  isActive Boolean       @default(true)
-
-  environmentId String
-
-  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
-
-  checks    MonitorCheck[]
-  incidents Incident[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([environmentId])
-  @@index([status])
-}
-
-// ===============================
-// 8. MONITOR CHECK
-// ===============================
-
-model MonitorCheck {
-  id           String        @id @default(uuid())
-  status       MonitorStatus
-  responseTime Int?
-  statusCode   Int?
-  errorMessage String?
-
-  checkedAt DateTime @default(now())
-
-  monitorId String
-
-  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-
-  @@index([monitorId, checkedAt])
-  @@index([checkedAt])
-}
-
-// ===============================
-// 9. INCIDENT
-// ===============================
-
-model Incident {
-  id          String  @id @default(uuid())
-  title       String
-  description String?
-
-  status   IncidentStatus   @default(OPEN)
-  severity IncidentSeverity @default(MEDIUM)
-
-  startedAt  DateTime  @default(now())
-  resolvedAt DateTime?
-
-  monitorId String
-
-  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-
-  updates IncidentUpdate[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([monitorId])
-  @@index([status])
-  @@index([severity])
-}
-
-// ===============================
-// 10. TEAM
-// ===============================
-
-model Team {
-  id          String  @id @default(uuid())
-  name        String
-  description String?
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  members TeamMember[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-}
-
-// ===============================
-// 11. TEAM MEMBER
-// ===============================
-
-model TeamMember {
-  id     String @id @default(uuid())
-  userId String
-  teamId String
-
-  role TeamRole @default(MEMBER)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  joinedAt DateTime @default(now())
-
-  @@unique([userId, teamId])
-  @@index([teamId])
-}
-
-// ===============================
-// 12. REPOSITORY
-// ===============================
-
-model Repository {
-  id            String             @id @default(uuid())
-  name          String
-  fullName      String
-  url           String
-  provider      RepositoryProvider @default(GITHUB)
-  description   String?
-  defaultBranch String             @default("main")
-
-  projectId String
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  pullRequests PullRequest[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([projectId, provider, fullName])
-  @@index([projectId])
-}
-
-// ===============================
-// 13. DOCUMENTATION
-// ===============================
-
-model Documentation {
-  id      String            @id @default(uuid())
-  title   String
-  content String            @db.Text
-  type    DocumentationType @default(OTHER)
-
-  projectId String
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  serviceId String?
-
-  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-
-  createdById String?
-
-  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([projectId])
-  @@index([serviceId])
-}
-
-// ===============================
-// 14. INCIDENT UPDATE
-// ===============================
-
-model IncidentUpdate {
-  id      String @id @default(uuid())
-  message String @db.Text
-
-  incidentId String
-
-  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
-
-  userId String?
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([incidentId, createdAt])
-}
-
-// ===============================
-// 15. AUDIT LOG
-// ===============================
-
-model AuditLog {
-  id         String  @id @default(uuid())
-  action     String
-  resource   String
-  resourceId String?
-  metadata   Json?
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  userId String?
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([organizationId, createdAt])
-  @@index([userId])
-}
-
-// ===============================
-// 16. NOTIFICATION
-// ===============================
-
-model Notification {
-  id      String  @id @default(uuid())
-  title   String
-  message String  @db.Text
-  type    String
-  isRead  Boolean @default(false)
-
-  userId String
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, isRead])
-}
-
-// ===============================
-// 17. API KEY
-// ===============================
-
-model ApiKey {
-  id        String @id @default(uuid())
-  name      String
-  keyPrefix String
-  keyHash   String @unique
-
-  isActive   Boolean   @default(true)
-  expiresAt  DateTime?
-  lastUsedAt DateTime?
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  createdById String?
-
-  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([organizationId])
-}
-
-// ===============================
-// 18. WEBHOOK
-// ===============================
-
-model Webhook {
-  id              String   @id @default(uuid())
-  name            String
-  endpointUrl     String
-  secretEncrypted String?
-  events          String[] @default([])
-  isActive        Boolean  @default(true)
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([organizationId])
-}
-
-// ===============================
-// 19. DEPLOYMENT
-// ===============================
-
-model Deployment {
-  id        String           @id @default(uuid())
-  version   String?
-  commitSha String?
-  branch    String?
-  status    DeploymentStatus @default(PENDING)
-
-  serviceId String
-
-  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-
-  triggeredById String?
-
-  triggeredBy User? @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
-
-  environments DeploymentEnvironment[]
-
-  startedAt   DateTime?
-  completedAt DateTime?
-
-  createdAt DateTime @default(now())
-
-  @@index([serviceId, createdAt])
-  @@index([status])
-}
-
-// ===============================
-// 20. DEPLOYMENT ENVIRONMENT
-// ===============================
-
-model DeploymentEnvironment {
-  id           String           @id @default(uuid())
-  status       DeploymentStatus @default(PENDING)
-  deployedAt   DateTime?
-  errorMessage String?
-
-  deploymentId String
-
-  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-
-  environmentId String
-
-  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@unique([deploymentId, environmentId])
-  @@index([environmentId])
-}
-
-// ===============================
-// 21. PULL REQUEST
-// ===============================
-
-model PullRequest {
-  id         String           @id @default(uuid())
-  number     Int
-  title      String
-  url        String
-  state      PullRequestState @default(OPEN)
-  authorName String?
-  mergedAt   DateTime?
-
-  repositoryId String
-
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([repositoryId, number])
-  @@index([repositoryId, state])
-}
-
-// ===============================
-// 22. AI CONVERSATION
-// ===============================
-
-model AiConversation {
-  id    String  @id @default(uuid())
-  title String?
-
-  userId String
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  projectId String?
-
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-
-  messages AiMessage[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-  @@index([projectId])
-}
-
-// ===============================
-// 23. AI MESSAGE
-// ===============================
-
-model AiMessage {
-  id      String        @id @default(uuid())
-  role    AiMessageRole
-  content String        @db.Text
-
-  conversationId String
-
-  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([conversationId, createdAt])
-}
-
-// ===============================
-// 24. INTEGRATION
-// ===============================
-
-model Integration {
-  id                   String              @id @default(uuid())
-  provider             IntegrationProvider
-  name                 String
-  externalAccountId    String?
-  credentialsEncrypted String?
-  isActive             Boolean             @default(true)
-  config               Json?
-
-  organizationId String
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([organizationId, provider, name])
-  @@index([organizationId])
 }
