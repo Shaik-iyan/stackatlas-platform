@@ -41,11 +41,26 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:organizationId",authMiddleware,requireOrganizationRole("OWNER","ADMIN","DEVELOPER","VIEWER"),
 async(req,res)=>{
     try{
-        const organization=await prisma.organization.findUnique({
-            where:{id:req.params.organizationId,},select:{
-                id:true,name:true,slug:true,
-            },
-        });
+       const organization = await prisma.organization.findUnique({
+  where: {
+    id: req.params.organizationId,
+  },
+  select: {
+    id: true,
+    name: true,
+    slug: true,
+
+    projects: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        createdAt: true,
+      },
+    },
+  },
+});
         if(!organization){
             return res.status(404).json({message:"organization not found",});
         }
