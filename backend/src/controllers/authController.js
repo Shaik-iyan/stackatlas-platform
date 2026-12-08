@@ -146,30 +146,88 @@ export const signup = async (req, res) => {
     });
   }
 };
-export const login =async(req,res)=>{
-    try{
-        const{email,password}=req.body;
-        if(!email || !password){
-            return res.status(400).json({message:"Email and password are required",});
-        }
-        const user=await prisma.user.findUnique({where:{email:email.trim().toLowerCase(),},});
-        if(!user){return res.status(401).json({message:"invalid email or password",});}
-        const isPasswordValid=await bcrypt.compare(password,user.passwordHash);
-        if(!isPasswordValid){
-            return res.status(401).json({
-                message:"invalid email or password ",
-            });
-        }
-        const token=jwt.sign({
-            userId:user.id,email:user.email,
-        },env.JWT_SECRET,{expiresIn:env.JWT_EXPIRES_IN,});
-        return res.status(200).json({
-            message:"login successful",token,user:{id:user.id,name:user.name,email:user.email,},
-        });
-    }catch(error){
-        console.log("login error :",error);
-        return res.status(500).json({
-            message:"internal server error",
-        });
+export const login = async (req, res) => {
+  try {
+    // 1. Receive credentials
+    const { email, password } = req.body;
+
+    // 2. Validate input
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({
+        message: "Email and password are required",
+      });
     }
+
+    // 3. Normalize email
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 4. Find user in database
+    const user = await prisma.user.findUnique({
+      where: {
+        email: normalizedEmail,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        passwordHash: true,
+      },
+    });
+
+    // 5. Check whether user exists
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    // 6. Compare entered password with stored hash
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user.passwordHash
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    // 7. Generate JWT
+    const token = jwt.sign(
+      {
+        userId: user.id,
+        email: user.email,
+      },
+      env.JWT_SECRET,
+      {
+        expiresIn: env.JWT_EXPIRES_IN,
+      }
+    );
+
+    // 8. Send successful response
+    return res.status(200).json({
+      message: "Login successful",
+
+      token,
+
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
 };
