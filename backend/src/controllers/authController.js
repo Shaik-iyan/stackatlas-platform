@@ -2,10 +2,19 @@ import prisma from "../config/prisma.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import env from "../config/env.js";
-import {randomUUID} from "node:crypto";
+import { randomUUID } from "node:crypto";
+
+// bcrypt only uses the first 72 BYTES of a password; anything longer is
+// silently truncated (and costs extra CPU), so we reject it up front.
+const MAX_PASSWORD_BYTES = 72;
+
+// Used by login() so a request for an unknown email costs the same time as a
+// request for a known email (prevents learning which emails are registered).
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("stackatlas-dummy-password", 12);
+
 export const signup = async (req, res) => {
   try {
-    const { name, email, password, organizationName } = req.body;
+    const { name, email, password, organizationName } = req.body ?? {};
 
     // 1. Validate user details
     if (
@@ -17,23 +26,32 @@ export const signup = async (req, res) => {
       !password
     ) {
       return res.status(400).json({
+        success: false,
         message: "Name, email and password are required",
       });
     }
 
     if (password.length < 8) {
       return res.status(400).json({
+        success: false,
         message: "Password must be at least 8 characters",
+      });
+    }
+
+    if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+      return res.status(400).json({
+        success: false,
+        message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes`,
       });
     }
 
     // 2. Validate optional organization name
     if (
       organizationName !== undefined &&
-      (typeof organizationName !== "string" ||
-        !organizationName.trim())
+      (typeof organizationName !== "string" || !organizationName.trim())
     ) {
       return res.status(400).json({
+        success: false,
         message: "Organization name must be valid",
       });
     }
@@ -43,13 +61,12 @@ export const signup = async (req, res) => {
 
     // 4. Check existing user
     const existingUser = await prisma.user.findUnique({
-      where: {
-        email: normalizedEmail,
-      },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
       return res.status(409).json({
+        success: false,
         message: "Email already registered",
       });
     }
@@ -59,7 +76,6 @@ export const signup = async (req, res) => {
 
     // 6. Create user and optional organization
     const result = await prisma.$transaction(async (tx) => {
-
       // Create user
       const user = await tx.user.create({
         data: {
@@ -77,11 +93,7 @@ export const signup = async (req, res) => {
 
       // Normal signup: no organization
       if (!organizationName) {
-        return {
-          user,
-          organization: null,
-          membership: null,
-        };
+        return { user, organization: null, membership: null };
       }
 
       // Generate organization slug
@@ -114,42 +126,40 @@ export const signup = async (req, res) => {
         },
       });
 
-      return {
-        user,
-        organization,
-        membership,
-      };
+      return { user, organization, membership };
     });
 
     // 7. Send response
     return res.status(201).json({
+      success: true,
       message: result.organization
         ? "Account and organization created successfully"
         : "Account created successfully",
-
       user: result.user,
       organization: result.organization,
       membership: result.membership,
     });
-
   } catch (error) {
     console.error("Signup error:", error);
 
     if (error.code === "P2002") {
       return res.status(409).json({
+        success: false,
         message: "Email or organization identifier already exists",
       });
     }
 
     return res.status(500).json({
+      success: false,
       message: "Internal server error",
     });
   }
 };
+
 export const login = async (req, res) => {
   try {
     // 1. Receive credentials
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
     // 2. Validate input
     if (
@@ -159,6 +169,7 @@ export const login = async (req, res) => {
       !password
     ) {
       return res.status(400).json({
+        success: false,
         message: "Email and password are required",
       });
     }
@@ -168,9 +179,7 @@ export const login = async (req, res) => {
 
     // 4. Find user in database
     const user = await prisma.user.findUnique({
-      where: {
-        email: normalizedEmail,
-      },
+      where: { email: normalizedEmail },
       select: {
         id: true,
         name: true,
@@ -179,26 +188,21 @@ export const login = async (req, res) => {
       },
     });
 
-    // 5. Check whether user exists
-    if (!user) {
-      return res.status(401).json({
-        message: "Invalid email or password",
-      });
-    }
-
-    // 6. Compare entered password with stored hash
+    // 5. Always run bcrypt (against a dummy hash if the user doesn't exist)
+    //    so response time doesn't reveal whether the email is registered.
     const isPasswordValid = await bcrypt.compare(
       password,
-      user.passwordHash
+      user ? user.passwordHash : DUMMY_PASSWORD_HASH
     );
 
-    if (!isPasswordValid) {
+    if (!user || !isPasswordValid) {
       return res.status(401).json({
+        success: false,
         message: "Invalid email or password",
       });
     }
 
-    // 7. Generate JWT
+    // 6. Generate JWT
     const token = jwt.sign(
       {
         userId: user.id,
@@ -206,27 +210,27 @@ export const login = async (req, res) => {
       },
       env.JWT_SECRET,
       {
+        algorithm: "HS256",
         expiresIn: env.JWT_EXPIRES_IN,
       }
     );
 
-    // 8. Send successful response
+    // 7. Send successful response
     return res.status(200).json({
+      success: true,
       message: "Login successful",
-
       token,
-
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
       },
     });
-
   } catch (error) {
     console.error("Login error:", error);
 
     return res.status(500).json({
+      success: false,
       message: "Internal server error",
     });
   }
