@@ -210,4 +210,29 @@ router.patch("/:organizationId/projects/:projectId",
   return res.status(500).json({success:false,message:"Internal server error"});
 }
 });
+
+// delete a project
+router.delete("/:organizationId/projects/:projectId",
+  authMiddleware, requireOrganizationRole("OWNER", "ADMIN"), async (req, res) => {
+    try {
+      const { organizationId, projectId } = req.params;
+
+      const existingProject = await prisma.project.findFirst({
+        where: { id: projectId, organizationId: organizationId }
+      });
+      if(!existingProject){
+        return res.status(404).json({ success: false, message: "Project not found" });
+      }
+      const result =await prisma.project.delete({ where: { id: projectId } });
+
+      if(result.code === 0){
+        return res.status(404).json({ success: false, message: "Project not found" });
+      }
+      return res.status(200).json({ success: true, message: "Project deleted successfully" });
+
+    }catch(error){
+      console.error("Delete project error:", error);
+      return res.status(500).json({ success: false, message: "Internal server error" });
+    }
+  });
 export default router;
