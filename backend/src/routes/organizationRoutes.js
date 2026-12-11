@@ -184,4 +184,114 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 
+
+// PATCH - Update organization
+router.patch(
+  "/:organizationId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  async (req, res) => {
+    try {
+      const { organizationId } = req.params;
+      const { name } = req.body ?? {};
+
+      // 1. Check whether name was provided
+      if (name === undefined) {
+        return res.status(400).json({
+          success: false,
+          message: "Provide organization name to update",
+        });
+      }
+
+      // 2. Validate name
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Organization name must be a non-empty string",
+        });
+      }
+
+      const trimmedName = name.trim();
+
+      if (trimmedName.length > MAX_NAME_LENGTH) {
+        return res.status(400).json({
+          success: false,
+          message: `Organization name must be at most ${MAX_NAME_LENGTH} characters`,
+        });
+      }
+
+      // 3. Generate updated slug
+      const slug = trimmedName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      if (!slug) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid organization name",
+        });
+      }
+
+      // 4. Check organization exists
+      const existingOrganization =
+        await prisma.organization.findUnique({
+          where: {
+            id: organizationId,
+          },
+        });
+
+      if (!existingOrganization) {
+        return res.status(404).json({
+          success: false,
+          message: "Organization not found",
+        });
+      }
+
+      // 5. Update organization
+      const updatedOrganization =
+        await prisma.organization.update({
+          where: {
+            id: organizationId,
+          },
+          data: {
+            name: trimmedName,
+            slug,
+          },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            updatedAt: true,
+          },
+        });
+
+      // 6. Send response
+      return res.status(200).json({
+        success: true,
+        message: "Organization updated successfully",
+        organization: updatedOrganization,
+      });
+
+    } catch (error) {
+
+      // Duplicate slug
+      if (error.code === "P2002") {
+        return res.status(409).json({
+          success: false,
+          message: "An organization with this name already exists",
+        });
+      }
+
+      console.error("Update organization error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Internal server error",
+      });
+    }
+  }
+);
+
+
 export default router;
