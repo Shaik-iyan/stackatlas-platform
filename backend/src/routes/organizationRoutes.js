@@ -294,4 +294,66 @@ router.patch(
 );
 
 
+// DELETE ORGANIZATION
+router.delete(
+  "/:organizationId",
+  authMiddleware,
+  requireOrganizationRole("OWNER"),
+  async (req, res) => {
+    try {
+      const { organizationId } = req.params;
+
+      // Check whether organization exists
+      const organization = await prisma.organization.findUnique({
+        where: {
+          id: organizationId,
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      });
+
+      if (!organization) {
+        return res.status(404).json({
+          success: false,
+          message: "Organization not found",
+        });
+      }
+
+      // Delete organization
+      await prisma.organization.delete({
+        where: {
+          id: organizationId,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Organization deleted successfully",
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+        },
+      });
+    } catch (error) {
+      console.error("Delete organization error:", error);
+
+      if (error.code === "P2025") {
+        return res.status(404).json({
+          success: false,
+          message: "Organization not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete organization",
+      });
+    }
+  }
+);
+
 export default router;
