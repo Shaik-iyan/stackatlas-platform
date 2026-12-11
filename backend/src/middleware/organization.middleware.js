@@ -13,7 +13,7 @@ const requireOrganizationRole = (...allowedRoles) => {
 
       // find the logged-in user's membership
       const membership = await prisma.organizationMember.findFirst({
-        where: { userId: req.user.userId, organizationId },
+        where: { userId: req.user.userId, organizationId:organizationId },
       });
       if (!membership) {
         return res.status(403).json({

@@ -356,4 +356,180 @@ router.delete(
   }
 );
 
+
+/* ADD EXISTING USER TO ORGANIZATION */
+router.post(
+  "/:organizationId/members",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  async (req, res) => {
+    try {
+      const { organizationId } = req.params;
+      const { email, role } = req.body;
+
+      // Validate email
+      if (!email || typeof email !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Email is required",
+        });
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+
+      if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid email",
+        });
+      }
+
+      // Validate role
+      const allowedRoles = ["ADMIN", "DEVELOPER", "VIEWER"];
+
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid role. Allowed roles: ADMIN, DEVELOPER, VIEWER",
+        });
+      }
+
+      // Find existing user
+      const user = await prisma.user.findUnique({
+        where: {
+          email: normalizedEmail,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found. They must register first.",
+        });
+      }
+
+      // Check whether user is already a member
+      const existingMembership =
+        await prisma.organizationMember.findUnique({
+          where: {
+            userId_organizationId: {
+              userId: user.id,
+              organizationId,
+            },
+          },
+        });
+
+      if (existingMembership) {
+        return res.status(409).json({
+          success: false,
+          message: "User is already a member of this organization",
+        });
+      }
+
+      // Create organization membership
+      const membership = await prisma.organizationMember.create({
+        data: {
+          userId: user.id,
+          organizationId,
+          role,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Member added successfully",
+        member: {
+          id: membership.id,
+          userId: membership.userId,
+          organizationId: membership.organizationId,
+          name: membership.user.name,
+          email: membership.user.email,
+          role: membership.role,
+          joinedAt: membership.joinedAt,
+        },
+      });
+    } catch (error) {
+      console.error("Add organization member error:", error);
+
+      if (error.code === "P2002") {
+        return res.status(409).json({
+          success: false,
+          message: "User is already a member of this organization",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to add organization member",
+      });
+    }
+  }
+);
+
+
+/* GET ORGANIZATION MEMBERS */
+router.get(
+  "/:organizationId/members",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
+  async (req, res) => {
+    try {
+      const { organizationId } = req.params;
+
+      // Get all members of this organization
+      const members = await prisma.organizationMember.findMany({
+        where: {
+          organizationId: organizationId,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+        orderBy: {
+          joinedAt: "asc",
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        totalMembers: members.length,
+        members: members.map((member) => ({
+          id: member.id,
+          userId: member.userId,
+          name: member.user.name,
+          email: member.user.email,
+          role: member.role,
+          joinedAt: member.joinedAt,
+        })),
+      });
+    } catch (error) {
+      console.error("Get organization members error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to retrieve organization members",
+      });
+    }
+  }
+);
+
 export default router;
