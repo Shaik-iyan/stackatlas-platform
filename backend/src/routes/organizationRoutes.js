@@ -92,4 +92,96 @@ router.get(
   }
 );
 
+
+const MAX_NAME_LENGTH = 100;
+
+// POST - Create an organization
+router.post("/", authMiddleware, async (req, res) => {
+  try {
+    const { name } = req.body ?? {};
+
+    // 1. Validate organization name
+    if (typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Organization name is required",
+      });
+    }
+
+    const trimmedName = name.trim();
+
+    if (trimmedName.length > MAX_NAME_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Organization name must be at most ${MAX_NAME_LENGTH} characters`,
+      });
+    }
+
+    // 2. Generate slug
+    const slug = trimmedName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    if (!slug) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization name",
+      });
+    }
+
+    // 3. Create organization and owner membership
+    const result = await prisma.$transaction(async (tx) => {
+
+      const organization = await tx.organization.create({
+        data: {
+          name: trimmedName,
+          slug,
+        },
+      });
+
+      const membership = await tx.organizationMember.create({
+        data: {
+          userId: req.user.userId,
+          organizationId: organization.id,
+          role: "OWNER",
+        },
+        select: {
+          id: true,
+          role: true,
+          joinedAt: true,
+        },
+      });
+
+      return { organization, membership };
+    });
+
+    // 4. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Organization created successfully",
+      organization: result.organization,
+      membership: result.membership,
+    });
+
+  } catch (error) {
+
+    // Duplicate slug
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "An organization with this name already exists",
+      });
+    }
+
+    console.error("Create organization error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+});
+
+
 export default router;
