@@ -532,4 +532,177 @@ router.get(
   }
 );
 
+// UPDATE ORGANIZATION MEMBER ROLE
+router.patch(
+  "/:organizationId/members/:memberId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  async (req, res) => {
+    try {
+      const { organizationId, memberId } = req.params;
+      const { role } = req.body;
+
+      const allowedRoles = ["ADMIN", "DEVELOPER", "VIEWER"];
+
+      // Validate role
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid role",
+        });
+      }
+
+      // Find member inside this organization
+      const member = await prisma.organizationMember.findFirst({
+        where: {
+          id: memberId,
+          organizationId,
+        },
+      });
+
+      if (!member) {
+        return res.status(404).json({
+          success: false,
+          message: "Member not found",
+        });
+      }
+
+      // Protect organization OWNER
+      if (member.role === "OWNER") {
+        return res.status(403).json({
+          success: false,
+          message: "Cannot change OWNER role",
+        });
+      }
+
+      // ADMIN cannot manage another ADMIN
+      if (
+        req.organizationMembership.role === "ADMIN" &&
+        member.role === "ADMIN"
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "ADMIN cannot modify another ADMIN",
+        });
+      }
+
+      // Update role
+      const updatedMember = await prisma.organizationMember.update({
+        where: {
+          id: memberId,
+        },
+        data: {
+          role,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Member role updated successfully",
+        member: {
+          id: updatedMember.id,
+          userId: updatedMember.userId,
+          name: updatedMember.user.name,
+          email: updatedMember.user.email,
+          role: updatedMember.role,
+        },
+      });
+    } catch (error) {
+      console.error(error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update member role",
+      });
+    }
+  }
+);
+
+// REMOVE ORGANIZATION MEMBER
+router.delete(
+  "/:organizationId/members/:memberId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  async (req, res) => {
+    try {
+      const { organizationId, memberId } = req.params;
+
+      // Find member
+      const member = await prisma.organizationMember.findFirst({
+        where: {
+          id: memberId,
+          organizationId,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      if (!member) {
+        return res.status(404).json({
+          success: false,
+          message: "Member not found",
+        });
+      }
+
+      // Protect OWNER
+      if (member.role === "OWNER") {
+        return res.status(403).json({
+          success: false,
+          message: "Cannot remove organization OWNER",
+        });
+      }
+
+      // ADMIN cannot remove another ADMIN
+      if (
+        req.organizationMembership.role === "ADMIN" &&
+        member.role === "ADMIN"
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "ADMIN cannot remove another ADMIN",
+        });
+      }
+
+      // Remove membership only
+      await prisma.organizationMember.delete({
+        where: {
+          id: memberId,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Member removed successfully",
+        removedMember: {
+          id: member.id,
+          name: member.user.name,
+          email: member.user.email,
+        },
+      });
+    } catch (error) {
+      console.error(error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to remove member",
+      });
+    }
+  }
+);
 export default router;
