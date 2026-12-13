@@ -294,3 +294,46 @@ export const updateTeam = async (req, res) => {
     });
   }
 };
+
+// DELETE TEAM
+export const deleteTeam = async (req, res) => {
+  try {
+    const { organizationId, teamId } = req.params;
+
+    // 1. Check whether team exists
+    const existingTeam = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+    });
+
+    if (!existingTeam) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // 2. Delete team
+    await prisma.team.delete({
+      where: {
+        id: teamId,
+      },
+    });
+
+    // 3. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Team deleted successfully",
+    });
+
+  } catch (error) {
+    console.error("Delete team error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete team",
+    });
+  }
+};
