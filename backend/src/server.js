@@ -12,6 +12,7 @@ import errorHandler from "./middleware/error.middleware.js";
 import authRoutes from "./routes/authRoutes.js";
 import organizationRoutes from "./routes/organizationRoutes.js";
 import projectRoutes from "./routes/project.routes.js";
+import teamRoutes from "./routes/team.routes.js";
 
 const app = express();
 
@@ -62,6 +63,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/organizations", organizationRoutes);
 app.use("/api/organizations", projectRoutes);
+app.use("/api/organizations", teamRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
