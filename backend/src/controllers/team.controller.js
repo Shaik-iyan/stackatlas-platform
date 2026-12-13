@@ -337,3 +337,114 @@ export const deleteTeam = async (req, res) => {
     });
   }
 };
+
+// ADD TEAM MEMBER
+export const addTeamMember = async (req, res) => {
+  try {
+    const { organizationId, teamId } = req.params;
+    const { userId, role = "MEMBER" } = req.body ?? {};
+
+    // 1. Validate user ID
+    if (!userId || typeof userId !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "User ID is required",
+      });
+    }
+
+    // 2. Validate role
+    if (!["LEAD", "MEMBER"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be LEAD or MEMBER",
+      });
+    }
+
+    // 3. Check whether team exists in organization
+    const team = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+    });
+
+    if (!team) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // 4. Check whether user belongs to organization
+    const organizationMember = await prisma.organizationMember.findFirst({
+      where: {
+        organizationId,
+        userId,
+      },
+    });
+
+    if (!organizationMember) {
+      return res.status(404).json({
+        success: false,
+        message: "User is not a member of this organization",
+      });
+    }
+
+    // 5. Check whether user is already in team
+    const existingMember = await prisma.teamMember.findUnique({
+      where: {
+        userId_teamId: {
+          userId,
+          teamId,
+        },
+      },
+    });
+
+    if (existingMember) {
+      return res.status(409).json({
+        success: false,
+        message: "User is already a member of this team",
+      });
+    }
+
+    // 6. Add member to team
+    const teamMember = await prisma.teamMember.create({
+      data: {
+        userId,
+        teamId,
+        role,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    // 7. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Team member added successfully",
+      teamMember,
+    });
+
+  } catch (error) {
+    console.error("Add team member error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "User is already a member of this team",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add team member",
+    });
+  }
+};

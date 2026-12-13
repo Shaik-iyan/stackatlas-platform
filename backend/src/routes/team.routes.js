@@ -3,7 +3,9 @@ import express from "express";
 import authMiddleware from "../middleware/auth.middleware.js";
 import requireOrganizationRole from "../middleware/organization.middleware.js";
 
-import { createTeam,getTeams,getTeamById, updateTeam ,deleteTeam} from "../controllers/team.controller.js";
+import { createTeam,getTeams,getTeamById, updateTeam ,deleteTeam
+    ,addTeamMember
+} from "../controllers/team.controller.js";
 
 const router = express.Router();
 
@@ -45,5 +47,13 @@ router.delete(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN"),
   deleteTeam
+);
+
+// ADD TEAM MEMBER
+router.post(
+  "/:organizationId/teams/:teamId/members",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  addTeamMember
 );
 export default router;
