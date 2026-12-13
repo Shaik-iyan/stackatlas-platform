@@ -132,3 +132,165 @@ export const getTeams = async (req, res) => {
   }
 };
 
+// GET SINGLE TEAM
+export const getTeamById = async (req, res) => {
+  try {
+    const { organizationId, teamId } = req.params;
+
+    // 1. Find team
+    const team = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+      include: {
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            members: true,
+          },
+        },
+      },
+    });
+
+    // 2. Check team existence
+    if (!team) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // 3. Return team details
+    return res.status(200).json({
+      success: true,
+      message: "Team fetched successfully",
+      team,
+    });
+
+  } catch (error) {
+    console.error("Get team error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch team",
+    });
+  }
+};
+
+// UPDATE TEAM
+export const updateTeam = async (req, res) => {
+  try {
+    const { organizationId, teamId } = req.params;
+    const { name, description } = req.body ?? {};
+
+    // 1. Check whether team exists
+    const existingTeam = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+    });
+
+    if (!existingTeam) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // 2. Check whether request body is empty
+    if (name === undefined && description === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Provide name or description to update",
+      });
+    }
+
+    // 3. Validate name
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Team name cannot be empty",
+        });
+      }
+
+      if (name.trim().length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Team name must be at most 100 characters",
+        });
+      }
+    }
+
+    // 4. Validate description
+    if (
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Description must be a string or null",
+      });
+    }
+
+    if (
+      typeof description === "string" &&
+      description.length > 1000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Description must be at most 1000 characters",
+      });
+    }
+
+    // 5. Update team
+    const updatedTeam = await prisma.team.update({
+      where: {
+        id: teamId,
+      },
+      data: {
+        ...(name !== undefined && {
+          name: name.trim(),
+        }),
+        ...(description !== undefined && {
+          description: description?.trim() || null,
+        }),
+      },
+    });
+
+    // 6. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Team updated successfully",
+      team: updatedTeam,
+    });
+
+  } catch (error) {
+    console.error("Update team error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "A team with this name already exists",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update team",
+    });
+  }
+};

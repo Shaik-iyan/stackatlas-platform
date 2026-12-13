@@ -3,7 +3,7 @@ import express from "express";
 import authMiddleware from "../middleware/auth.middleware.js";
 import requireOrganizationRole from "../middleware/organization.middleware.js";
 
-import { createTeam,getTeams } from "../controllers/team.controller.js";
+import { createTeam,getTeams,getTeamById, updateTeam } from "../controllers/team.controller.js";
 
 const router = express.Router();
 
@@ -23,4 +23,19 @@ router.get(
   getTeams
 );
 
+// GET SINGLE TEAM
+router.get(
+  "/:organizationId/teams/:teamId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
+  getTeamById
+);
+
+// UPDATE TEAM
+router.patch(
+  "/:organizationId/teams/:teamId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  updateTeam
+);
 export default router;
