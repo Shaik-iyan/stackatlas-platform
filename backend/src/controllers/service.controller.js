@@ -242,3 +242,167 @@ export const getServiceById = async (req, res) => {
     });
   }
 };
+
+export const updateService = async (req, res) => {
+  try {
+    const { organizationId, projectId, serviceId } = req.params;
+    const { name, description, type } = req.body ?? {};
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Find service inside project
+    const existingService = await prisma.service.findFirst({
+      where: {
+        id: serviceId,
+        projectId,
+      },
+    });
+
+    if (!existingService) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found in this project",
+      });
+    }
+
+    // 3. Validate request body
+    if (
+      name === undefined &&
+      description === undefined &&
+      type === undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Provide at least one field to update",
+      });
+    }
+
+    const updateData = {};
+
+    // 4. Validate and update name
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Service name cannot be empty",
+        });
+      }
+
+      if (name.trim().length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Service name cannot exceed 100 characters",
+        });
+      }
+
+      const slug = name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      if (!slug) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid service name",
+        });
+      }
+
+      updateData.name = name.trim();
+      updateData.slug = slug;
+    }
+
+    // 5. Validate description
+    if (description !== undefined) {
+      if (
+        description !== null &&
+        typeof description !== "string"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Description must be a string or null",
+        });
+      }
+
+      if (
+        typeof description === "string" &&
+        description.length > 1000
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Description cannot exceed 1000 characters",
+        });
+      }
+
+      updateData.description =
+        typeof description === "string"
+          ? description.trim() || null
+          : null;
+    }
+
+    // 6. Validate service type
+    if (type !== undefined) {
+      const allowedTypes = [
+        "API",
+        "WEB_APP",
+        "WORKER",
+        "DATABASE",
+        "MICROSERVICE",
+        "OTHER",
+      ];
+
+      if (!allowedTypes.includes(type)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid service type",
+          allowedTypes,
+        });
+      }
+
+      updateData.type = type;
+    }
+
+    // 7. Update service
+    const updatedService = await prisma.service.update({
+      where: {
+        id: serviceId,
+      },
+      data: updateData,
+    });
+
+    // 8. Return response
+    return res.status(200).json({
+      success: true,
+      message: "Service updated successfully",
+      service: updatedService,
+    });
+
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "A service with this name already exists in this project",
+      });
+    }
+
+    console.error("Update Service Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};

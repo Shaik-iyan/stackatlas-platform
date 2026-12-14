@@ -2,7 +2,8 @@ import express from "express";
 
 import {
   createService,
-  getServices,getServiceById
+  getServices,getServiceById,
+  updateService,
 } from "../controllers/service.controller.js";
 
 import authMiddleware from "../middleware/auth.middleware.js";
@@ -33,5 +34,13 @@ router.get(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
   getServiceById
+);
+
+// Update Service
+router.patch(
+  "/:organizationId/projects/:projectId/services/:serviceId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  updateService
 );
 export default router;
