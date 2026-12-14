@@ -505,6 +505,7 @@ export const removeTeamMember = async (req, res) => {
       message: "Failed to remove team member",
     });
   }
+<<<<<<< HEAD
 };
 
 // UPDATE TEAM MEMBER ROLE
@@ -581,4 +582,6 @@ export const updateTeamMemberRole = async (req, res) => {
       message: "Failed to update team member role",
     });
   }
+=======
+>>>>>>> a884c0d315d5eb2dfa6062fccce08a056a622bd4
 };
