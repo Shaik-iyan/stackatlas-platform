@@ -448,3 +448,61 @@ export const addTeamMember = async (req, res) => {
     });
   }
 };
+
+// REMOVE TEAM MEMBER
+export const removeTeamMember = async (req, res) => {
+  try {
+    const { organizationId, teamId, memberId } = req.params;
+
+    // 1. Check whether team exists in organization
+    const team = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+    });
+
+    if (!team) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // 2. Find team membership
+    const teamMember = await prisma.teamMember.findFirst({
+      where: {
+        id: memberId,
+        teamId,
+      },
+    });
+
+    if (!teamMember) {
+      return res.status(404).json({
+        success: false,
+        message: "Team member not found",
+      });
+    }
+
+    // 3. Remove member
+    await prisma.teamMember.delete({
+      where: {
+        id: memberId,
+      },
+    });
+
+    // 4. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Team member removed successfully",
+    });
+
+  } catch (error) {
+    console.error("Remove team member error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove team member",
+    });
+  }
+};
