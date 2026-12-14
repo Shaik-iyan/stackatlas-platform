@@ -186,3 +186,59 @@ export const getServices = async (req, res) => {
     });
   }
 };
+
+export const getServiceById = async (req, res) => {
+  try {
+    const { organizationId, projectId, serviceId } = req.params;
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Find service inside this project
+    const service = await prisma.service.findFirst({
+      where: {
+        id: serviceId,
+        projectId,
+      },
+      include: {
+        environments: true,
+        deployments: true,
+        documents: true,
+      },
+    });
+
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found in this project",
+      });
+    }
+
+    // 3. Return service details
+    return res.status(200).json({
+      success: true,
+      message: "Service fetched successfully",
+      service,
+    });
+
+  } catch (error) {
+    console.error("Get Service By ID Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};

@@ -2,7 +2,7 @@ import express from "express";
 
 import {
   createService,
-  getServices,
+  getServices,getServiceById
 } from "../controllers/service.controller.js";
 
 import authMiddleware from "../middleware/auth.middleware.js";
@@ -25,5 +25,13 @@ router.get(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
   getServices
+);
+
+// Get Single Service
+router.get(
+  "/:organizationId/projects/:projectId/services/:serviceId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
+  getServiceById
 );
 export default router;
