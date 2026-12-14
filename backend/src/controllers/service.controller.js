@@ -1,0 +1,141 @@
+import prisma from "../config/prisma.js";
+
+const ALLOWED_SERVICE_TYPES = [
+  "API",
+  "WEB_APP",
+  "WORKER",
+  "DATABASE",
+  "MICROSERVICE",
+  "OTHER",
+];
+
+export const createService = async (req, res) => {
+  try {
+    const { organizationId, projectId } = req.params;
+    const { name, description, type } = req.body ?? {};
+
+    // 1. Validate service name
+    if (typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Service name is required",
+      });
+    }
+
+    if (name.trim().length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Service name cannot exceed 100 characters",
+      });
+    }
+
+    // 2. Validate description
+    if (
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Description must be a string",
+      });
+    }
+
+    if (typeof description === "string" && description.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Description cannot exceed 1000 characters",
+      });
+    }
+
+    // 3. Validate service type
+    const serviceType = type ?? "MICROSERVICE";
+
+    if (!ALLOWED_SERVICE_TYPES.includes(serviceType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service type",
+        allowedTypes: ALLOWED_SERVICE_TYPES,
+      });
+    }
+
+    // 4. Generate service slug
+    const slug = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    if (!slug) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service name",
+      });
+    }
+
+    // 5. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 6. Check duplicate service
+    const existingService = await prisma.service.findUnique({
+      where: {
+        projectId_slug: {
+          projectId,
+          slug,
+        },
+      },
+    });
+
+    if (existingService) {
+      return res.status(409).json({
+        success: false,
+        message: "Service with this name already exists",
+      });
+    }
+
+    // 7. Create service
+    const service = await prisma.service.create({
+      data: {
+        name: name.trim(),
+        slug,
+        description: description?.trim() || null,
+        type: serviceType,
+        projectId,
+      },
+    });
+
+    // 8. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Service created successfully",
+      service,
+    });
+
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "Service with this name already exists",
+      });
+    }
+
+    console.error("Create Service Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
