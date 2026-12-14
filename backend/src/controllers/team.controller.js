@@ -505,4 +505,83 @@ export const removeTeamMember = async (req, res) => {
       message: "Failed to remove team member",
     });
   }
+<<<<<<< HEAD
+};
+
+// UPDATE TEAM MEMBER ROLE
+export const updateTeamMemberRole = async (req, res) => {
+  try {
+    const { organizationId, teamId, memberId } = req.params;
+    const { role } = req.body ?? {};
+
+    // Validate role
+    if (!["LEAD", "MEMBER"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be LEAD or MEMBER",
+      });
+    }
+
+    // Check whether team belongs to organization
+    const team = await prisma.team.findFirst({
+      where: {
+        id: teamId,
+        organizationId,
+      },
+    });
+
+    if (!team) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found",
+      });
+    }
+
+    // Check whether member belongs to this team
+    const existingMember = await prisma.teamMember.findFirst({
+      where: {
+        id: memberId,
+        teamId,
+      },
+    });
+
+    if (!existingMember) {
+      return res.status(404).json({
+        success: false,
+        message: "Team member not found",
+      });
+    }
+
+    // Update role
+    const updatedMember = await prisma.teamMember.update({
+      where: {
+        id: memberId,
+      },
+      data: {
+        role,
+      },
+      select: {
+        id: true,
+        userId: true,
+        teamId: true,
+        role: true,
+        joinedAt: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Team member role updated successfully",
+      teamMember: updatedMember,
+    });
+  } catch (error) {
+    console.error("Update team member role error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update team member role",
+    });
+  }
+=======
+>>>>>>> a884c0d315d5eb2dfa6062fccce08a056a622bd4
 };
