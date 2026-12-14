@@ -452,3 +452,61 @@ export const updateRepository = async (req, res) => {
     });
   }
 };
+
+// DELETE REPOSITORY
+export const deleteRepository = async (req, res) => {
+  try {
+    const { organizationId, projectId, repositoryId } = req.params;
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Find repository inside the project
+    const existingRepository = await prisma.repository.findFirst({
+      where: {
+        id: repositoryId,
+        projectId,
+      },
+    });
+
+    if (!existingRepository) {
+      return res.status(404).json({
+        success: false,
+        message: "Repository not found in this project",
+      });
+    }
+
+    // 3. Delete repository
+    await prisma.repository.delete({
+      where: {
+        id: repositoryId,
+      },
+    });
+
+    // 4. Send success response
+    return res.status(200).json({
+      success: true,
+      message: "Repository deleted successfully",
+    });
+
+  } catch (error) {
+    console.error("Delete repository error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete repository",
+    });
+  }
+};

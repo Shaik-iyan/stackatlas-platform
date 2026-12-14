@@ -8,6 +8,7 @@ import {
   getRepositories,
   getRepositoryById,
   updateRepository,
+   deleteRepository,
 } from "../controllers/repository.controller.js";
 
 const router = express.Router();
@@ -42,5 +43,13 @@ router.patch(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN"),
   updateRepository
+);
+
+// DELETE REPOSITORY
+router.delete(
+  "/:organizationId/projects/:projectId/repositories/:repositoryId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  deleteRepository
 );
 export default router;
