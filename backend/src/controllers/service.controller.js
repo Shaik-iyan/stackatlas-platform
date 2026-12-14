@@ -139,3 +139,50 @@ export const createService = async (req, res) => {
     });
   }
 };
+
+export const getServices = async (req, res) => {
+  try {
+    const { organizationId, projectId } = req.params;
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Fetch all services
+    const services = await prisma.service.findMany({
+      where: {
+        projectId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    // 3. Return response
+    return res.status(200).json({
+      success: true,
+      message: "Services fetched successfully",
+      count: services.length,
+      services,
+    });
+
+  } catch (error) {
+    console.error("Get Services Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
