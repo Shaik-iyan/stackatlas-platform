@@ -144,7 +144,72 @@ export const getServices = async (req, res) => {
   try {
     const { organizationId, projectId } = req.params;
 
-    // 1. Verify project belongs to organization
+    const {
+      search,
+      type,
+      page = 1,
+      limit = 10,
+      sortBy = "createdAt",
+      order = "desc",
+    } = req.query;
+
+    // 1. Validate pagination
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      !Number.isInteger(limitNumber) ||
+      pageNumber < 1 ||
+      limitNumber < 1 ||
+      limitNumber > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters",
+      });
+    }
+
+    // 2. Validate sorting
+    const allowedSortFields = [
+      "name",
+      "createdAt",
+      "updatedAt",
+    ];
+
+    if (!allowedSortFields.includes(sortBy)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid sort field",
+      });
+    }
+
+    if (!["asc", "desc"].includes(order)) {
+      return res.status(400).json({
+        success: false,
+        message: "Order must be asc or desc",
+      });
+    }
+
+    // 3. Validate service type
+    const allowedTypes = [
+      "API",
+      "WEB_APP",
+      "WORKER",
+      "DATABASE",
+      "MICROSERVICE",
+      "OTHER",
+    ];
+
+    if (type && !allowedTypes.includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service type",
+        allowedTypes,
+      });
+    }
+
+    // 4. Verify project belongs to organization
     const project = await prisma.project.findFirst({
       where: {
         id: projectId,
@@ -159,21 +224,66 @@ export const getServices = async (req, res) => {
       });
     }
 
-    // 2. Fetch all services
-    const services = await prisma.service.findMany({
-      where: {
-        projectId,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    // 5. Build search and filter conditions
+    const where = {
+      projectId,
+      ...(type && { type }),
+      ...(search && {
+        OR: [
+          {
+            name: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            description: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        ],
+      }),
+    };
 
-    // 3. Return response
+    // 6. Calculate pagination
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // 7. Fetch services and total count
+    const [services, totalServices] = await prisma.$transaction([
+      prisma.service.findMany({
+        where,
+        skip,
+        take: limitNumber,
+        orderBy: {
+          [sortBy]: order,
+        },
+      }),
+
+      prisma.service.count({
+        where,
+      }),
+    ]);
+
+    // 8. Return response
     return res.status(200).json({
       success: true,
       message: "Services fetched successfully",
-      count: services.length,
+
+      pagination: {
+        currentPage: pageNumber,
+        limit: limitNumber,
+        totalServices,
+        totalPages: Math.ceil(totalServices / limitNumber),
+      },
+
+      filters: {
+        search: search || null,
+        type: type || null,
+        sortBy,
+        order,
+      },
+
       services,
     });
 
