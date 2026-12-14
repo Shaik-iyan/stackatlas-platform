@@ -6,6 +6,7 @@ import requireOrganizationRole from "../middleware/organization.middleware.js";
 import {
   createRepository,
   getRepositories,
+  getRepositoryById,
 } from "../controllers/repository.controller.js";
 
 const router = express.Router();
@@ -24,5 +25,13 @@ router.get(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
   getRepositories
+);
+
+// Get a single repository
+router.get(
+  "/:organizationId/projects/:projectId/repositories/:repositoryId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
+  getRepositoryById
 );
 export default router;
