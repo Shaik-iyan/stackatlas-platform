@@ -4,7 +4,7 @@ import authMiddleware from "../middleware/auth.middleware.js";
 import requireOrganizationRole from "../middleware/organization.middleware.js";
 
 import { createTeam,getTeams,getTeamById, updateTeam ,deleteTeam
-    ,addTeamMember,removeTeamMember
+    ,addTeamMember,removeTeamMember,updateTeamMemberRole
 } from "../controllers/team.controller.js";
 
 const router = express.Router();
@@ -64,4 +64,13 @@ router.delete(
   requireOrganizationRole("OWNER", "ADMIN"),
   removeTeamMember
 );
+
+// UPDATE TEAM MEMBER ROLE
+router.patch(
+  "/:organizationId/teams/:teamId/members/:memberId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  updateTeamMemberRole
+);
+
 export default router;
