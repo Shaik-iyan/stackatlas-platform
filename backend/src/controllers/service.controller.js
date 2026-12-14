@@ -406,3 +406,74 @@ export const updateService = async (req, res) => {
     });
   }
 };
+
+export const deleteService = async (req, res) => {
+  try {
+    const { organizationId, projectId, serviceId } = req.params;
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Verify service belongs to project
+    const service = await prisma.service.findFirst({
+      where: {
+        id: serviceId,
+        projectId,
+      },
+    });
+
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found in this project",
+      });
+    }
+
+    // 3. Delete service
+    await prisma.service.delete({
+      where: {
+        id: serviceId,
+      },
+    });
+
+    // 4. Return response
+    return res.status(200).json({
+      success: true,
+      message: "Service deleted successfully",
+      deletedService: {
+        id: service.id,
+        name: service.name,
+        slug: service.slug,
+      },
+    });
+
+  } catch (error) {
+    console.error("Delete Service Error:", error);
+
+    // Related records may prevent deletion depending on
+    // the foreign-key deletion rules in your Prisma schema.
+    if (error.code === "P2003" || error.code === "P2014") {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot delete service because related records exist",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};

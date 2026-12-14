@@ -3,7 +3,7 @@ import express from "express";
 import {
   createService,
   getServices,getServiceById,
-  updateService,
+  updateService,deleteService
 } from "../controllers/service.controller.js";
 
 import authMiddleware from "../middleware/auth.middleware.js";
@@ -43,4 +43,13 @@ router.patch(
   requireOrganizationRole("OWNER", "ADMIN"),
   updateService
 );
+
+// Delete Service
+router.delete(
+  "/:organizationId/projects/:projectId/services/:serviceId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  deleteService
+);
+
 export default router;
