@@ -504,9 +504,7 @@ export const removeTeamMember = async (req, res) => {
       success: false,
       message: "Failed to remove team member",
     });
-  }
-
-};
+  }};
 
 // UPDATE TEAM MEMBER ROLE
 export const updateTeamMemberRole = async (req, res) => {
