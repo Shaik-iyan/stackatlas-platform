@@ -14,6 +14,7 @@ import organizationRoutes from "./routes/organizationRoutes.js";
 import projectRoutes from "./routes/project.routes.js";
 import teamRoutes from "./routes/team.routes.js";
 import repositoryRoutes from "./routes/repository.routes.js";
+import serviceRoutes from "./routes/service.routes.js";
 
 const app = express();
 
@@ -66,6 +67,7 @@ app.use("/api/organizations", organizationRoutes);
 app.use("/api/organizations", projectRoutes);
 app.use("/api/organizations", teamRoutes);
 app.use("/api/organizations", repositoryRoutes);
+app.use("/api/organizations", serviceRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
