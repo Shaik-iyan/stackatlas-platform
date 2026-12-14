@@ -146,3 +146,51 @@ export const createRepository = async (req, res) => {
     });
   }
 };
+
+// GET ALL REPOSITORIES BELONGING TO A PROJECT
+export const getRepositories = async (req, res) => {
+  try {
+    const { organizationId, projectId } = req.params;
+
+    // 1. Verify project belongs to organization
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organizationId,
+      },
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found in this organization",
+      });
+    }
+
+    // 2. Get all repositories
+    const repositories = await prisma.repository.findMany({
+      where: {
+        projectId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    // 3. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Repositories retrieved successfully",
+      totalRepositories: repositories.length,
+      repositories,
+    });
+
+  } catch (error) {
+    console.error("Get repositories error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve repositories",
+    });
+  }
+};
