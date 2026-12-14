@@ -7,6 +7,7 @@ import {
   createRepository,
   getRepositories,
   getRepositoryById,
+  updateRepository,
 } from "../controllers/repository.controller.js";
 
 const router = express.Router();
@@ -33,5 +34,13 @@ router.get(
   authMiddleware,
   requireOrganizationRole("OWNER", "ADMIN", "DEVELOPER", "VIEWER"),
   getRepositoryById
+);
+
+// Update repository
+router.patch(
+  "/:organizationId/projects/:projectId/repositories/:repositoryId",
+  authMiddleware,
+  requireOrganizationRole("OWNER", "ADMIN"),
+  updateRepository
 );
 export default router;
