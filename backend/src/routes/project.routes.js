@@ -163,135 +163,53 @@ router.post(
 );
 
 // update a project
-// PATCH update a project
-router.patch(
-  "/:organizationId/projects/:projectId",
-  authMiddleware,
-  requireOrganizationRole("OWNER", "ADMIN"),
-  async (req, res) => {
+router.patch("/:organizationId/projects/:projectId",
+   authMiddleware, requireOrganizationRole("OWNER", "ADMIN"),async (req, res) => {
     try {
-      const { organizationId, projectId } = req.params;
-      const { name, description } = req.body ?? {};
-
-      // 1. Check whether at least one field is provided
-      if (name === undefined && description === undefined) {
-        return res.status(400).json({
-          success: false,
-          message: "Provide at least one field to update",
+      const{organizationId,projectId}=req.params;
+      const{name,description}=req.body??{};
+      if(name===undefined && description===undefined){
+        return res.status(400).json({success:false,
+          message:"provide at least one field to update",
         });
       }
+      if(name !== undefined){
+        if(typeof name !== "string" || !name.trim()){
+          return res.status(400).json({success:false,message:"Project name must be a non-empty string"});
 
-      // 2. Validate name
-      if (name !== undefined) {
-        if (typeof name !== "string" || !name.trim()) {
-          return res.status(400).json({
-            success: false,
-            message: "Project name must be a non-empty string",
-          });
         }
-
-        if (name.trim().length > MAX_NAME_LENGTH) {
-          return res.status(400).json({
-            success: false,
-            message: `Project name must be at most ${MAX_NAME_LENGTH} characters`,
-          });
+        if(name.trim().length>MAX_NAME_LENGTH){
+          return res.status(400).json({success:false,message:`Project name must be at most ${MAX_NAME_LENGTH} characters`});
         }
-      }
-
-      // 3. Validate description
-      if (
-        description !== undefined &&
-        description !== null &&
-        typeof description !== "string"
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Description must be a string",
-        });
-      }
-
-      if (
-        typeof description === "string" &&
-        description.length > MAX_DESCRIPTION_LENGTH
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
-        });
-      }
-
-      // 4. Check whether project exists in this organization
-      const existingProject = await prisma.project.findFirst({
-        where: {
-          id: projectId,
-          organizationId,
-        },
-      });
-
-      if (!existingProject) {
-        return res.status(404).json({
-          success: false,
-          message: "Project not found",
-        });
-      }
-
-      // 5. Prepare update data
-      const updateData = {};
-
-      if (name !== undefined) {
-        const slug = name
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "");
-
-        if (!slug) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid project name",
-          });
+        if(description !== undefined && typeof description !== "string"){
+          return res.status(400).json({success:false,message:"Description must be a string"});
         }
-
-        updateData.name = name.trim();
-        updateData.slug = slug;
+        if(typeof description === "string" && description.length>MAX_DESCRIPTION_LENGTH){
+          return res.status(400).json({success:false,message:`Description is too long`,});}
+        
+          const existingProject=await prisma.project.findUnique({where:{id:projectId,organizationId:organizationId}});
+          if(!existingProject){
+            return res.status(404).status({success:false,message:"Project not found"});
       }
-
-      if (description !== undefined) {
-        updateData.description = description?.trim() || null;
+      const updateData={};
+      if(name !== undefined){
+        updateData.name=name.trim();
+        updateData.slug=name.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
       }
-
-      // 6. Update project
-      const updatedProject = await prisma.project.update({
-        where: {
-          id: projectId,
-        },
-        data: updateData,
-      });
-
-      // 7. Send response
-      return res.status(200).json({
-        success: true,
-        message: "Project updated successfully",
-        project: updatedProject,
-      });
-
-    } catch (error) {
-      if (error.code === "P2002") {
-        return res.status(409).json({
-          success: false,
-          message: "Project with this name already exists",
-        });
+      if(description !== undefined){
+        updateData.description=description?.trim() || null;
       }
-
-      console.error("Update project error:", error);
-
-      return res.status(500).json({
-        success: false,
-        message: "Internal server error",
-      });
+      const updatedProject=await prisma.project.update({where:{id:projectId},data:updateData});
+      return res.status(200).json({success:true,message:"Project updated successfully",project:updatedProject});
     }
+}catch(error){
+  if(error.code==="P2002"){
+    return res.status(409).json({success:false,message:"Project with this name already exists"});
   }
-);
+  console.error("Update project error:",error);
+  return res.status(500).json({success:false,message:"Internal server error"});
+}
+});
 
 // delete a project
 router.delete("/:organizationId/projects/:projectId",
