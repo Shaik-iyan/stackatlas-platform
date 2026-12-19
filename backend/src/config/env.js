@@ -6,6 +6,7 @@ const requiredVariables = [
   "PORT",
   "CLIENT_URL",
   "JWT_SECRET",
+  "JWT_REFRESH_SECRET",
   "DATABASE_URL",
 ];
 
@@ -22,7 +23,9 @@ const env = {
   CLIENT_URL: process.env.CLIENT_URL,
   DATABASE_URL: process.env.DATABASE_URL,
   JWT_SECRET: process.env.JWT_SECRET,
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "1d",
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "15m",
+  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   // Optional: number of reverse proxies in front of the app (e.g. 1 on
   // Render/Heroku/nginx). Needed so rate limiting sees the real client IP.
   TRUST_PROXY: process.env.TRUST_PROXY
@@ -39,6 +42,19 @@ if (
   (!Number.isInteger(env.TRUST_PROXY) || env.TRUST_PROXY < 0)
 ) {
   throw new Error("Invalid TRUST_PROXY configuration (use a whole number)");
+}
+
+if (env.JWT_SECRET === env.JWT_REFRESH_SECRET) {
+  throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must be different");
+}
+
+if (env.JWT_REFRESH_SECRET.length < 32) {
+  const message =
+    "JWT_REFRESH_SECRET is shorter than 32 characters; use a long random value.";
+  if (env.NODE_ENV === "production") {
+    throw new Error(message);
+  }
+  console.warn(`Warning: ${message}`);
 }
 
 if (env.JWT_SECRET.length < 32) {

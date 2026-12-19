@@ -22,6 +22,8 @@ model User {
   notifications    Notification[]
   memberships      OrganizationMember[]
   teamMemberships  TeamMember[]
+  sessions         Session[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Organization {
@@ -480,4 +482,54 @@ enum IntegrationProvider {
   DISCORD
   JIRA
   OTHER
+}
+
+model Session {
+  id     String @id @default(uuid())
+  userId String
+
+  refreshTokenHash String @unique
+
+  userAgent String?
+  ipAddress String?
+
+  expiresAt  DateTime
+  lastUsedAt DateTime  @default(now())
+  revokedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  sessionId String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  session Session @relation(fields: [sessionId],references: [id],onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
