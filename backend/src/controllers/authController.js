@@ -1,7 +1,12 @@
 import prisma from "../config/prisma.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import env from "../config/env.js";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  hashRefreshToken,
+  getRefreshCookieOptions,
+} from "../utils/token.utils.js";
 import { randomUUID } from "node:crypto";
 
 // bcrypt only uses the first 72 BYTES of a password; anything longer is
@@ -202,24 +207,37 @@ export const login = async (req, res) => {
       });
     }
 
-    // 6. Generate JWT
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-      },
-      env.JWT_SECRET,
-      {
-        algorithm: "HS256",
-        expiresIn: env.JWT_EXPIRES_IN,
-      }
-    );
+    // 6. Generate a short-lived access token and a long-lived refresh token.
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
 
-    // 7. Send successful response
+    // Store only a hash of the refresh token. Never store the raw token in the DB.
+    const refreshTokenHash = hashRefreshToken(refreshToken);
+    const refreshTokenPayload = jwt.decode(refreshToken);
+
+    if (!refreshTokenPayload || typeof refreshTokenPayload.exp !== "number") {
+      throw new Error("Could not determine refresh token expiration");
+    }
+
+    // Create a server-side session for this login/device.
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash,
+        userAgent: req.get("user-agent") || null,
+        ipAddress: req.ip || null,
+        expiresAt: new Date(refreshTokenPayload.exp * 1000),
+      },
+    });
+
+    // Send the refresh token only in an HttpOnly cookie.
+    res.cookie("refreshToken", refreshToken, getRefreshCookieOptions());
+
+    // 7. Send the access token and user details to the client.
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      token,
+      token: accessToken,
       user: {
         id: user.id,
         name: user.name,
