@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { randomUUID } from "node:crypto";
 
+import { randomBytes, createHash } from "node:crypto";
+import { sendPasswordResetEmail } from "../utils/email.utils.js";
+
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -11,6 +14,12 @@ import {
   verifyRefreshToken,
   getClearRefreshCookieOptions,
 } from "../utils/token.utils.js";
+
+const hashResetToken = (token) => {
+  return createHash("sha256")
+    .update(token)
+    .digest("hex");
+};
 // bcrypt only uses the first 72 BYTES of a password; anything longer is
 // silently truncated (and costs extra CPU), so we reject it up front.
 const MAX_PASSWORD_BYTES = 72;
@@ -640,6 +649,218 @@ export const logoutAll = async (req, res) => {
 
   } catch (error) {
     console.error("Logout all error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body ?? {};
+
+    if (typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid email is required",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: normalizedEmail,
+      },
+      select: {
+        id: true,
+        email: true,
+      },
+    });
+
+    // Always return the same response, whether the account exists or not.
+    const response = {
+      success: true,
+      message:
+        "If an account exists with this email, a password reset link will be sent.",
+    };
+
+    if (!user) {
+      return res.status(200).json(response);
+    }
+
+    // Generate a cryptographically secure token.
+    const resetToken = randomBytes(32).toString("hex");
+
+    // Store only its hash.
+    const tokenHash = hashResetToken(resetToken);
+
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    // Invalidate previous unused reset tokens.
+    await prisma.passwordResetToken.updateMany({
+      where: {
+        userId: user.id,
+        usedAt: null,
+      },
+      data: {
+        usedAt: new Date(),
+      },
+    });
+
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    try {
+      await sendPasswordResetEmail(user.email, resetToken);
+    } catch (emailError) {
+      console.error("Password reset email failed:", emailError);
+
+      // Invalidate the token if the email could not be delivered.
+      await prisma.passwordResetToken.updateMany({
+        where: {
+          tokenHash,
+          usedAt: null,
+        },
+        data: {
+          usedAt: new Date(),
+        },
+      });
+    }
+
+    return res.status(200).json(response);
+
+  } catch (error) {
+    console.error("Forgot password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  try {
+    const { token, newPassword } = req.body ?? {};
+
+    if (
+      typeof token !== "string" ||
+      typeof newPassword !== "string" ||
+      !token ||
+      !newPassword
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Token and new password are required",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
+      });
+    }
+
+    if (Buffer.byteLength(newPassword, "utf8") > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must not exceed 72 bytes",
+      });
+    }
+
+    // Hash the token received from the frontend.
+    const tokenHash = hashResetToken(token);
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+
+      const resetRecord = await tx.passwordResetToken.findUnique({
+        where: {
+          tokenHash,
+        },
+      });
+
+      if (
+        !resetRecord ||
+        resetRecord.usedAt ||
+        resetRecord.expiresAt <= now
+      ) {
+        return false;
+      }
+
+      // Claim the token atomically to prevent concurrent reuse.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: resetRecord.id,
+          usedAt: null,
+          expiresAt: {
+            gt: now,
+          },
+        },
+        data: {
+          usedAt: now,
+        },
+      });
+
+      if (claimed.count !== 1) {
+        return false;
+      }
+
+      // Update the user's password.
+      await tx.user.update({
+        where: {
+          id: resetRecord.userId,
+        },
+        data: {
+          passwordHash,
+        },
+      });
+
+      // Revoke all active sessions on all devices.
+      await tx.session.updateMany({
+        where: {
+          userId: resetRecord.userId,
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: now,
+        },
+      });
+
+      return true;
+    });
+
+    if (!result) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset link",
+      });
+    }
+
+    // Clear any refresh cookie belonging to the current browser.
+    res.clearCookie(
+      "refreshToken",
+      getClearRefreshCookieOptions()
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please log in again.",
+    });
+
+  } catch (error) {
+    console.error("Reset password error:", error);
 
     return res.status(500).json({
       success: false,
