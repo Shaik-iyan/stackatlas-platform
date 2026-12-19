@@ -8,6 +8,8 @@ import {
   generateRefreshToken,
   hashRefreshToken,
   getRefreshCookieOptions,
+  verifyRefreshToken,
+  getClearRefreshCookieOptions,
 } from "../utils/token.utils.js";
 // bcrypt only uses the first 72 BYTES of a password; anything longer is
 // silently truncated (and costs extra CPU), so we reject it up front.
@@ -251,6 +253,159 @@ res.cookie(
     });
   } catch (error) {
     console.error("Login error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
+
+export const refresh = async (req, res) => {
+  try {
+    // 1. Get refresh token from cookie
+    const refreshToken = req.cookies?.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token is required",
+      });
+    }
+
+    // 2. Verify refresh token
+    let decoded;
+
+    try {
+      decoded = verifyRefreshToken(refreshToken);
+    } catch {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired refresh token",
+      });
+    }
+
+    // 3. Validate token payload
+    if (
+      !decoded ||
+      decoded.tokenType !== "refresh" ||
+      typeof decoded.userId !== "string"
+    ) {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token",
+      });
+    }
+
+    // 4. Hash the received refresh token
+    const oldTokenHash = hashRefreshToken(refreshToken);
+
+    // 5. Find matching session
+    const session = await prisma.session.findUnique({
+      where: {
+        refreshTokenHash: oldTokenHash,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    // 6. Validate database session
+    if (
+      !session ||
+      session.userId !== decoded.userId ||
+      session.revokedAt ||
+      session.expiresAt <= new Date()
+    ) {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(401).json({
+        success: false,
+        message: "Session is invalid or expired",
+      });
+    }
+
+    // 7. Generate new tokens
+    const newAccessToken = generateAccessToken(session.user);
+    const newRefreshToken = generateRefreshToken(session.user);
+
+    // 8. Get new refresh token expiry
+    const newRefreshPayload = jwt.decode(newRefreshToken);
+
+    if (
+      !newRefreshPayload ||
+      typeof newRefreshPayload.exp !== "number"
+    ) {
+      throw new Error("Could not determine refresh token expiration");
+    }
+
+    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
+
+    // 9. Rotate refresh token using a conditional database update
+    const rotation = await prisma.session.updateMany({
+      where: {
+        id: session.id,
+        refreshTokenHash: oldTokenHash,
+        revokedAt: null,
+        expiresAt: {
+          gt: new Date(),
+        },
+      },
+      data: {
+        refreshTokenHash: newRefreshTokenHash,
+        expiresAt: new Date(newRefreshPayload.exp * 1000),
+        lastUsedAt: new Date(),
+      },
+    });
+
+    // If another request already rotated this token, reject it.
+    if (rotation.count !== 1) {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token has already been used",
+      });
+    }
+
+    // 10. Set the new refresh token cookie
+    res.cookie(
+      "refreshToken",
+      newRefreshToken,
+      getRefreshCookieOptions()
+    );
+
+    // 11. Return new access token
+    return res.status(200).json({
+      success: true,
+      message: "Token refreshed successfully",
+      token: newAccessToken,
+    });
+
+  } catch (error) {
+    console.error("Refresh token error:", error);
 
     return res.status(500).json({
       success: false,
