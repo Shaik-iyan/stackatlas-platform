@@ -222,14 +222,26 @@ if (!refreshTokenPayload || typeof refreshTokenPayload.exp !== "number") {
   throw new Error("Could not determine refresh token expiration");
 }
 
-// 8. Create session in database
+// 8. Create session and initial refresh token record
 await prisma.session.create({
   data: {
     userId: user.id,
+
+    // Keep the current session hash for compatibility
     refreshTokenHash,
+
     userAgent: req.get("user-agent") || null,
     ipAddress: req.ip || null,
+
     expiresAt: new Date(refreshTokenPayload.exp * 1000),
+
+    // Store refresh token history
+    refreshTokens: {
+      create: {
+        tokenHash: refreshTokenHash,
+        expiresAt: new Date(refreshTokenPayload.exp * 1000),
+      },
+    },
   },
 });
 
