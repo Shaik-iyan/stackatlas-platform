@@ -413,3 +413,97 @@ export const refresh = async (req, res) => {
     });
   }
 };
+
+export const logout = async (req, res) => {
+  try {
+    // 1. Read refresh token from cookie
+    const refreshToken = req.cookies?.refreshToken;
+
+    // 2. If no token exists, clear cookie and return success
+    if (!refreshToken) {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+      });
+    }
+
+    // 3. Verify refresh token
+    let decoded;
+
+    try {
+      decoded = verifyRefreshToken(refreshToken);
+    } catch {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+      });
+    }
+
+    // 4. Validate token payload
+    if (
+      !decoded ||
+      decoded.tokenType !== "refresh" ||
+      typeof decoded.userId !== "string"
+    ) {
+      res.clearCookie(
+        "refreshToken",
+        getClearRefreshCookieOptions()
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+      });
+    }
+
+    // 5. Hash refresh token
+    const refreshTokenHash = hashRefreshToken(refreshToken);
+
+    // 6. Revoke the matching active session
+    await prisma.session.updateMany({
+      where: {
+        refreshTokenHash,
+        userId: decoded.userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    // 7. Clear refresh token cookie
+    res.clearCookie(
+      "refreshToken",
+      getClearRefreshCookieOptions()
+    );
+
+    // 8. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Logged out successfully",
+    });
+
+  } catch (error) {
+    console.error("Logout error:", error);
+
+    res.clearCookie(
+      "refreshToken",
+      getClearRefreshCookieOptions()
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
