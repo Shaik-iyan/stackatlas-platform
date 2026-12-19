@@ -507,3 +507,42 @@ export const logout = async (req, res) => {
     });
   }
 };
+
+export const logoutAll = async (req, res) => {
+  try {
+    // 1. Get authenticated user ID
+    const userId = req.user.userId;
+
+    // 2. Revoke all active sessions
+    const result = await prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    // 3. Clear refresh token cookie
+    res.clearCookie(
+      "refreshToken",
+      getClearRefreshCookieOptions()
+    );
+
+    // 4. Return response
+    return res.status(200).json({
+      success: true,
+      message: "Logged out from all devices successfully",
+      revokedSessions: result.count,
+    });
+
+  } catch (error) {
+    console.error("Logout all error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
