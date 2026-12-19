@@ -275,7 +275,7 @@ res.cookie(
 
 export const refresh = async (req, res) => {
   try {
-    // 1. Get refresh token from cookie
+    // 1. Read refresh token from cookie
     const refreshToken = req.cookies?.refreshToken;
 
     if (!refreshToken) {
@@ -285,7 +285,7 @@ export const refresh = async (req, res) => {
       });
     }
 
-    // 2. Verify refresh token
+    // 2. Verify JWT signature and expiration
     let decoded;
 
     try {
@@ -319,78 +319,159 @@ export const refresh = async (req, res) => {
       });
     }
 
-    // 4. Hash the received refresh token
-    const oldTokenHash = hashRefreshToken(refreshToken);
+    // 4. Hash incoming refresh token
+    const tokenHash = hashRefreshToken(refreshToken);
 
-    // 5. Find matching session
-    const session = await prisma.session.findUnique({
-      where: {
-        refreshTokenHash: oldTokenHash,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
+    // 5. Process rotation inside a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+
+      // Find token history record and its session
+      const tokenRecord = await tx.refreshToken.findUnique({
+        where: {
+          tokenHash,
+        },
+        include: {
+          session: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
+              },
+            },
           },
         },
-      },
-    });
-
-    // 6. Validate database session
-    if (
-      !session ||
-      session.userId !== decoded.userId ||
-      session.revokedAt ||
-      session.expiresAt <= new Date()
-    ) {
-      res.clearCookie(
-        "refreshToken",
-        getClearRefreshCookieOptions()
-      );
-
-      return res.status(401).json({
-        success: false,
-        message: "Session is invalid or expired",
       });
-    }
 
-    // 7. Generate new tokens
-    const newAccessToken = generateAccessToken(session.user);
-    const newRefreshToken = generateRefreshToken(session.user);
+      // Token does not belong to any recorded session
+      if (!tokenRecord) {
+        return {
+          status: "INVALID",
+        };
+      }
 
-    // 8. Get new refresh token expiry
-    const newRefreshPayload = jwt.decode(newRefreshToken);
+      const session = tokenRecord.session;
 
-    if (
-      !newRefreshPayload ||
-      typeof newRefreshPayload.exp !== "number"
-    ) {
-      throw new Error("Could not determine refresh token expiration");
-    }
+      // Make sure token belongs to the expected user
+      if (session.userId !== decoded.userId) {
+        return {
+          status: "INVALID",
+        };
+      }
 
-    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
+      // 6. Detect refresh token reuse
+      if (tokenRecord.usedAt) {
+        await tx.session.updateMany({
+          where: {
+            id: session.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
 
-    // 9. Rotate refresh token using a conditional database update
-    const rotation = await prisma.session.updateMany({
-      where: {
-        id: session.id,
-        refreshTokenHash: oldTokenHash,
-        revokedAt: null,
-        expiresAt: {
-          gt: new Date(),
+        return {
+          status: "REUSED",
+        };
+      }
+
+      // 7. Validate session
+      if (
+        session.revokedAt ||
+        session.expiresAt <= now ||
+        tokenRecord.expiresAt <= now
+      ) {
+        return {
+          status: "INVALID",
+        };
+      }
+
+      // 8. Atomically claim this token
+      const claimed = await tx.refreshToken.updateMany({
+        where: {
+          id: tokenRecord.id,
+          usedAt: null,
+          expiresAt: {
+            gt: now,
+          },
         },
-      },
-      data: {
-        refreshTokenHash: newRefreshTokenHash,
-        expiresAt: new Date(newRefreshPayload.exp * 1000),
-        lastUsedAt: new Date(),
-      },
+        data: {
+          usedAt: now,
+        },
+      });
+
+      // Another request may have consumed this token
+      if (claimed.count !== 1) {
+        await tx.session.updateMany({
+          where: {
+            id: session.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        return {
+          status: "REUSED",
+        };
+      }
+
+      // 9. Generate new tokens
+      const newAccessToken = generateAccessToken(session.user);
+      const newRefreshToken = generateRefreshToken(session.user);
+
+      const newRefreshPayload = jwt.decode(newRefreshToken);
+
+      if (
+        !newRefreshPayload ||
+        typeof newRefreshPayload.exp !== "number"
+      ) {
+        throw new Error(
+          "Could not determine refresh token expiration"
+        );
+      }
+
+      const newTokenHash = hashRefreshToken(newRefreshToken);
+
+      const newExpiresAt = new Date(
+        newRefreshPayload.exp * 1000
+      );
+
+      // 10. Save replacement token history
+      await tx.refreshToken.create({
+        data: {
+          sessionId: session.id,
+          tokenHash: newTokenHash,
+          expiresAt: newExpiresAt,
+        },
+      });
+
+      // 11. Update current session token hash
+      await tx.session.update({
+        where: {
+          id: session.id,
+        },
+        data: {
+          refreshTokenHash: newTokenHash,
+          expiresAt: newExpiresAt,
+          lastUsedAt: now,
+        },
+      });
+
+      return {
+        status: "SUCCESS",
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+      };
     });
 
-    // If another request already rotated this token, reject it.
-    if (rotation.count !== 1) {
+    // 12. Handle transaction result
+    if (result.status !== "SUCCESS") {
       res.clearCookie(
         "refreshToken",
         getClearRefreshCookieOptions()
@@ -398,26 +479,34 @@ export const refresh = async (req, res) => {
 
       return res.status(401).json({
         success: false,
-        message: "Refresh token has already been used",
+        message:
+          result.status === "REUSED"
+            ? "Refresh token reuse detected. Session revoked."
+            : "Session is invalid or expired",
       });
     }
 
-    // 10. Set the new refresh token cookie
+    // 13. Set replacement refresh token cookie
     res.cookie(
       "refreshToken",
-      newRefreshToken,
+      result.refreshToken,
       getRefreshCookieOptions()
     );
 
-    // 11. Return new access token
+    // 14. Return new access token
     return res.status(200).json({
       success: true,
       message: "Token refreshed successfully",
-      token: newAccessToken,
+      token: result.accessToken,
     });
 
   } catch (error) {
     console.error("Refresh token error:", error);
+
+    res.clearCookie(
+      "refreshToken",
+      getClearRefreshCookieOptions()
+    );
 
     return res.status(500).json({
       success: false,
