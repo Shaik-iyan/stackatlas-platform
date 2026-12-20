@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import type { User } from "../services/authService";
-import { setAccessToken } from "../api/tokenStore";
+import { setAccessToken } from "../api/axios";
 import {
   login as loginService,
   signup as signupService,
