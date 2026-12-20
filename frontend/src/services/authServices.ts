@@ -1,5 +1,5 @@
 import api from "./api";
-import { setAccessToken } from "./token";
+import { setAccessToken ,clearAccessToken} from "./token";
 
 export const refreshAccessToken = async () => {
   const response = await api.post("/api/auth/refresh");
@@ -41,4 +41,12 @@ export const signupUser = async (
   });
 
   return response.data;
+};
+
+export const logoutUser = async () => {
+  try {
+    await api.post("/api/auth/logout");
+  } finally {
+    clearAccessToken();
+  }
 };
