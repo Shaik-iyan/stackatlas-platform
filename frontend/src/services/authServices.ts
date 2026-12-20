@@ -26,3 +26,19 @@ export const loginUser = async (
 
   return user;
 };
+
+export const signupUser = async (
+  name: string,
+  email: string,
+  password: string,
+  organizationName?: string
+) => {
+  const response = await api.post("/api/auth/signup", {
+    name,
+    email,
+    password,
+    organizationName,
+  });
+
+  return response.data;
+};
