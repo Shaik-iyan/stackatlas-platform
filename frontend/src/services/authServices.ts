@@ -11,6 +11,11 @@ export const refreshAccessToken = async () => {
   return token;
 };
 
+export const getCurrentUser = async () => {
+  const response = await api.get("/api/auth/me");
+
+  return response.data.user;
+};
 export const loginUser = async (
   email: string,
   password: string

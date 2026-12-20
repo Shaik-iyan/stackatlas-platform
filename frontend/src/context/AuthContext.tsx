@@ -1,11 +1,21 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
 
-import { loginUser, signupUser, logoutUser } from "../services/authServices";
+import {
+  loginUser,
+  signupUser,
+  logoutUser,
+  refreshAccessToken,
+  getCurrentUser,
+} from "../services/authServices";
+
+import { clearAccessToken } from "../services/token";
+
 type User = {
   id: string;
   name: string;
@@ -34,19 +44,52 @@ type AuthProviderProps = {
   children: ReactNode;
 };
 
+// Prevent duplicate refresh requests in React StrictMode.
+let authInitializationPromise: Promise<User | null> | null = null;
+
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
- const login = async (email: string, password: string) => {
-  try {
-    const loggedInUser = await loginUser(email, password);
+  // Restore the user's session when the application starts.
+  useEffect(() => {
+    if (!authInitializationPromise) {
+      authInitializationPromise = (async () => {
+        try {
+          await refreshAccessToken();
 
-    setUser(loggedInUser);
-  } finally {
-    setIsLoading(false);
-  }
-};
+          const currentUser = await getCurrentUser();
+
+          return currentUser;
+        } catch {
+          clearAccessToken();
+          return null;
+        }
+      })();
+    }
+
+    const initializeAuth = async () => {
+      try {
+        const currentUser = await authInitializationPromise!;
+        setUser(currentUser);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    void initializeAuth();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    try {
+      const loggedInUser = await loginUser(email, password);
+
+      setUser(loggedInUser);
+      authInitializationPromise = Promise.resolve(loggedInUser);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const signup = async (
     name: string,
@@ -62,6 +105,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       await logoutUser();
     } finally {
       setUser(null);
+      authInitializationPromise = Promise.resolve(null);
     }
   };
 
