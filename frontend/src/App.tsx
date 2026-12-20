@@ -1,21 +1,21 @@
 function App() {
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-      <div className="rounded-xl bg-slate-900 p-10 text-center shadow-xl">
-        <h1 className="text-4xl font-bold text-white">
+    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
+      <div className="text-center">
+        <h1 className="text-5xl font-bold text-indigo-400">
           StackAtlas
         </h1>
 
-        <p className="mt-3 text-slate-400">
-          Tailwind CSS is working!
+        <p className="mt-4 text-slate-400">
+          Developer Platform
         </p>
 
-        <button className="mt-6 rounded-lg bg-indigo-600 px-6 py-3 font-medium text-white hover:bg-indigo-700">
-          Get Started
-        </button>
+        <p className="mt-2 text-sm text-slate-500">
+          Frontend setup in progress...
+        </p>
       </div>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
