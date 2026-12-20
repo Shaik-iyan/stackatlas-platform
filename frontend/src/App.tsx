@@ -1,52 +1,36 @@
-import { useEffect, useState } from "react";
-import { checkBackendHealth } from  "./services/healthServices"
+import { Routes, Route } from "react-router-dom";
+
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Dashboard from "./pages/Dashboard";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 function App() {
-  const [status, setStatus] = useState("Checking backend...");
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const checkConnection = async () => {
-      try {
-        const data = await checkBackendHealth();
-
-        if (data.success) {
-          setStatus("Backend Connected Successfully");
-        } else {
-          setStatus("Backend returned an unsuccessful response");
-        }
-      } catch (error) {
-        console.error("Backend connection error:", error);
-        setStatus("Backend Connection Failed");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkConnection();
-  }, []);
-
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-5xl font-bold text-indigo-400">
-          StackAtlas
-        </h1>
+    <div className="min-h-screen bg-slate-950 text-white">
 
-        <p className="mt-3 text-slate-400">
-          Developer Platform
-        </p>
+      <Routes>
+        <Route path="/" element={<Home />} />
 
-        <div className="mt-8 rounded-xl border border-slate-700 bg-slate-900 p-6">
-          <h2 className="text-lg font-semibold">
-            Backend Connection
-          </h2>
+        <Route path="/login" element={<Login />} />
 
-          <p className="mt-3 text-sm text-slate-300">
-            {loading ? "Checking..." : status}
-          </p>
-        </div>
-      </div>
+        <Route path="/signup" element={<Signup />} />
+
+        <Route path="/dashboard" element={<Dashboard />} />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
+      </Routes>
+
     </div>
   );
 }
