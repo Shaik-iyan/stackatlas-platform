@@ -38,11 +38,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const login = async (email: string, password: string) => {
+ const login = async (email: string, password: string) => {
+  try {
     const loggedInUser = await loginUser(email, password);
 
     setUser(loggedInUser);
-  };
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const signup = async (
     name: string,
