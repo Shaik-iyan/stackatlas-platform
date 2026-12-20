@@ -1,0 +1,28 @@
+import api from "./api";
+import { setAccessToken } from "./token";
+
+export const refreshAccessToken = async () => {
+  const response = await api.post("/api/auth/refresh");
+
+  const token = response.data.token;
+
+  setAccessToken(token);
+
+  return token;
+};
+
+export const loginUser = async (
+  email: string,
+  password: string
+) => {
+  const response = await api.post("/api/auth/login", {
+    email,
+    password,
+  });
+
+  const { token, user } = response.data;
+
+  setAccessToken(token);
+
+  return user;
+};
