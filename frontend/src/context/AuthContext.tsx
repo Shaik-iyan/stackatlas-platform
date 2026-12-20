@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import type { User } from "../services/authService";
-
+import { setAccessToken } from "../api/tokenStore";
 import {
   login as loginService,
   signup as signupService,
@@ -76,6 +76,7 @@ export const AuthProvider = ({
     });
 
     setToken(response.token);
+    setAccessToken(response.token); 
     setUser(response.user);
   };
 
