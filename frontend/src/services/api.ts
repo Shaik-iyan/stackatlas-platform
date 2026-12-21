@@ -3,8 +3,14 @@ import { clearAccessToken, getAccessToken, setAccessToken } from "./token";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
-  withCredentials: true, // send the HttpOnly refresh cookie
+  withCredentials: true,
 });
+
+const notifyAuthExpired = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("auth:expired"));
+  }
+};
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
@@ -21,15 +27,20 @@ export const refreshAccessToken = (): Promise<string> => {
       setAccessToken(data.token);
       return data.token;
     })
+    .catch((error: unknown) => {
+      clearAccessToken();
+      notifyAuthExpired();
+      throw error;
+    })
     .finally(() => {
       refreshPromise = null;
     });
+
   return refreshPromise;
 };
 
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
-// A 401 from these does not mean "access token expired"
 const NO_RETRY = ["/api/auth/login", "/api/auth/signup", "/api/auth/refresh"];
 
 api.interceptors.response.use(undefined, async (error: AxiosError) => {
@@ -49,7 +60,6 @@ api.interceptors.response.use(undefined, async (error: AxiosError) => {
   try {
     await refreshAccessToken();
   } catch {
-    clearAccessToken();
     throw error;
   }
 
