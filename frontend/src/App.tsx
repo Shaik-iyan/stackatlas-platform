@@ -1,9 +1,12 @@
 import { Navigate, Route, Routes } from "react-router";
+import { AppLayout } from "./components/AppLayout";
 import { GuestOnly, RequireAuth } from "./components/RouteGuards";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { OrganizationPage } from "./pages/OrganizationPage";
+import { ProjectPage } from "./pages/ProjectPage";
 
 function App() {
   return (
@@ -15,7 +18,11 @@ function App() {
       </Route>
 
       <Route element={<RequireAuth />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/orgs/:organizationId" element={<OrganizationPage />} />
+          <Route path="/orgs/:organizationId/projects/:projectId" element={<ProjectPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
