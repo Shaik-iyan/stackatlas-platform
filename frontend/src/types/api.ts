@@ -18,3 +18,42 @@ export type Project = {
 };
 
 export type OrganizationDetail = Organization & { projects: Project[] };
+
+export const SERVICE_TYPES = [
+  "API",
+  "WEB_APP",
+  "WORKER",
+  "DATABASE",
+  "MICROSERVICE",
+  "OTHER",
+] as const;
+export type ServiceType = (typeof SERVICE_TYPES)[number];
+
+export type Service = {
+  id: string;
+  name: string;
+  slug: string;
+  type: ServiceType;
+  description: string | null;
+  projectId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Pagination = {
+  currentPage: number;
+  limit: number;
+  totalServices: number;
+  totalPages: number;
+};
+
+export type ServicesPage = { services: Service[]; pagination: Pagination };
+
+export type ServiceQuery = {
+  page: number;
+  limit: number;
+  search?: string;
+  type?: ServiceType;
+  sortBy: "name" | "createdAt" | "updatedAt";
+  order: "asc" | "desc";
+};
