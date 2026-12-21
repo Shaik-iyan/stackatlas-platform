@@ -36,31 +36,32 @@ type AuthContextType = {
   logout: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextType | undefined>(
-  undefined
-);
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 type AuthProviderProps = {
   children: ReactNode;
 };
 
-// Prevent duplicate refresh requests in React StrictMode.
 let authInitializationPromise: Promise<User | null> | null = null;
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore the user's session when the application starts.
   useEffect(() => {
+    const handleAuthExpired = () => {
+      clearAccessToken();
+      setUser(null);
+      authInitializationPromise = Promise.resolve(null);
+    };
+
+    window.addEventListener("auth:expired", handleAuthExpired);
+
     if (!authInitializationPromise) {
       authInitializationPromise = (async () => {
         try {
           await refreshAccessToken();
-
-          const currentUser = await getCurrentUser();
-
-          return currentUser;
+          return await getCurrentUser();
         } catch {
           clearAccessToken();
           return null;
@@ -78,12 +79,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     };
 
     void initializeAuth();
+
+    return () => {
+      window.removeEventListener("auth:expired", handleAuthExpired);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
     try {
       const loggedInUser = await loginUser(email, password);
-
       setUser(loggedInUser);
       authInitializationPromise = Promise.resolve(loggedInUser);
     } finally {
@@ -118,19 +122,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     logout,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-
   if (!context) {
     throw new Error("useAuth must be used inside AuthProvider");
   }
-
   return context;
 };
