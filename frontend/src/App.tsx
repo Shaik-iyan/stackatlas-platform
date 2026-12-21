@@ -6,6 +6,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { OrganizationPage } from "./pages/OrganizationPage";
+import { ProjectPage } from "./pages/ProjectPage";
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/orgs/:organizationId" element={<OrganizationPage />} />
+          <Route path="/orgs/:organizationId/projects/:projectId" element={<ProjectPage />} />
         </Route>
       </Route>
 

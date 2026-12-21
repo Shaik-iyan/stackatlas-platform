@@ -96,16 +96,26 @@ export function OrganizationPage() {
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2">
               {organization.projects.map((project) => (
-                <li key={project.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-                  <h3 className="font-semibold">{project.name}</h3>
-                  <p className="mt-1 text-sm text-slate-500">{project.slug}</p>
-                  {project.description && (
-                    <p className="mt-3 text-sm text-slate-400">{project.description}</p>
-                  )}
-                  <p className="mt-4 text-xs text-slate-500">
-                    Created {new Date(project.createdAt).toLocaleDateString()}
-                  </p>
-                </li>
+                <li
+  key={project.id}
+  className="relative rounded-xl border border-slate-800 bg-slate-900/60 p-5 hover:border-slate-600"
+>
+  <h3 className="font-semibold">
+    <Link
+      to={`/orgs/${organization.id}/projects/${project.id}`}
+      className="after:absolute after:inset-0 hover:text-indigo-300"
+    >
+      {project.name}
+    </Link>
+  </h3>
+  <p className="mt-1 text-sm text-slate-500">{project.slug}</p>
+  {project.description && (
+    <p className="mt-3 text-sm text-slate-400">{project.description}</p>
+  )}
+  <p className="mt-4 text-xs text-slate-500">
+    Created {new Date(project.createdAt).toLocaleDateString()}
+  </p>
+</li>
               ))}
             </ul>
           )}
