@@ -1,16 +1,11 @@
 import { useRef } from "react";
+import { Link } from "react-router";
 import { Field } from "../components/AuthForm";
+import { RoleBadge } from "../components/RoleBadge";
 import { useAuth } from "../context/AuthContext";
 import { useFormSubmit } from "../hooks/useFormSubmit";
 import { useCreateOrganization, useOrganizations } from "../hooks/useOrganizations";
 import { getErrorMessage } from "../services/api";
-
-const ROLE_STYLES = {
-  OWNER: "bg-indigo-500/15 text-indigo-300",
-  ADMIN: "bg-sky-500/15 text-sky-300",
-  DEVELOPER: "bg-emerald-500/15 text-emerald-300",
-  VIEWER: "bg-slate-500/20 text-slate-300",
-} as const;
 
 function CreateOrganizationForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -79,12 +74,20 @@ export function DashboardPage() {
           {organizations && organizations.length > 0 && (
             <ul className="grid gap-4 sm:grid-cols-2">
               {organizations.map((org) => (
-                <li key={org.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                <li
+                  key={org.id}
+                  className="relative rounded-xl border border-slate-800 bg-slate-900/60 p-5 hover:border-slate-600"
+                >
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-semibold">{org.name}</h2>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_STYLES[org.role]}`}>
-                      {org.role}
-                    </span>
+                    <h2 className="font-semibold">
+                      <Link
+                        to={`/orgs/${org.id}`}
+                        className="after:absolute after:inset-0 hover:text-indigo-300"
+                      >
+                        {org.name}
+                      </Link>
+                    </h2>
+                    <RoleBadge role={org.role} />
                   </div>
                   <p className="mt-1 text-sm text-slate-500">{org.slug}</p>
                   <p className="mt-4 text-xs text-slate-500">
