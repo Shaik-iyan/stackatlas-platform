@@ -1,15 +1,7 @@
 import api from "./api";
 import { setAccessToken ,clearAccessToken} from "./token";
 
-export const refreshAccessToken = async () => {
-  const response = await api.post("/api/auth/refresh");
-
-  const token = response.data.token;
-
-  setAccessToken(token);
-
-  return token;
-};
+export { refreshAccessToken } from "./api";
 
 export const getCurrentUser = async () => {
   const response = await api.get("/api/auth/me");
