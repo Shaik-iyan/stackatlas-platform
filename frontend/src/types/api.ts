@@ -8,3 +8,13 @@ export type Organization = {
 };
 
 export type OrganizationWithRole = Organization & { role: OrganizationRole };
+
+export type Project = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  createdAt: string;
+};
+
+export type OrganizationDetail = Organization & { projects: Project[] };
