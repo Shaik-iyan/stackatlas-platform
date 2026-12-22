@@ -81,3 +81,6 @@ export type OrganizationMember = {
   role: OrganizationRole;
   joinedAt: string;
 };
+
+export const ASSIGNABLE_ROLES = ["ADMIN", "DEVELOPER", "VIEWER"] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];

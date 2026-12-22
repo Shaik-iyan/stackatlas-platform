@@ -125,7 +125,7 @@ export function OrganizationPage() {
         {canManage && (
           <aside>
             <CreateProjectForm organizationId={organization.id} />
-             <MembersSection organizationId={organization.id} />
+             <MembersSection organizationId={organization.id} role={role} />
           </aside>
         )}
       </div>

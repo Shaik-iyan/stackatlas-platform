@@ -680,11 +680,12 @@ router.delete(
       }
 
       // Remove membership only
-      await prisma.organizationMember.delete({
-        where: {
-          id: memberId,
-        },
-      });
+    await prisma.$transaction([
+  prisma.teamMember.deleteMany({
+    where: { userId: member.userId, team: { organizationId } },
+  }),
+  prisma.organizationMember.delete({ where: { id: memberId } }),
+]);
 
       return res.status(200).json({
         success: true,
