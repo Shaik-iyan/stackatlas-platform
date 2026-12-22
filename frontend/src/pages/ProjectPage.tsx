@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { CreateServiceForm } from "../components/CreateServiceForm";
 import { Pagination } from "../components/Pagination";
@@ -21,11 +21,17 @@ type SectionProps = {
 function ServicesSection({ organizationId, projectId, canManage }: SectionProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, sort } = readServiceFilters(searchParams);
+  const [searchInput, setSearchInput] = useState(query.search ?? "");
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useServices(
     organizationId,
     projectId,
     query
   );
+
+  // Keep the input synchronized with URL changes, including browser back/forward.
+  useEffect(() => {
+    setSearchInput(query.search ?? "");
+  }, [query.search]);
 
   // Changing any filter returns to page 1, otherwise you could end up on
   // "page 5" of a result set that now only has 2 pages.
@@ -46,6 +52,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onSearchChange = (value: string) => {
+    setSearchInput(value);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(
       () => updateParams({ search: value.trim() || null }),
@@ -61,7 +68,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
             type="search"
             aria-label="Search services"
             placeholder="Search services…"
-            defaultValue={query.search ?? ""}
+            value={searchInput}
             onChange={(event) => onSearchChange(event.target.value)}
             className={`${controlClass} min-w-48 flex-1`}
           />
@@ -153,6 +160,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
             <Pagination
               page={data.pagination.currentPage}
               totalPages={data.pagination.totalPages}
+              disabled={isPlaceholderData}
               onChange={(page) => updateParams({ page: String(page) }, true)}
             />
           </div>
