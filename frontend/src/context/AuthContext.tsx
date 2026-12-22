@@ -107,6 +107,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const logout = async () => {
     try {
       await logoutUser();
+    } catch {
+      // The server may be unreachable; logoutUser clears the local token in finally.
+      // Keep the user signed out locally even when the logout request fails.
     } finally {
       setUser(null);
       authInitializationPromise = Promise.resolve(null);
