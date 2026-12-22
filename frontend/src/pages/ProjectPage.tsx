@@ -22,6 +22,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, sort } = readServiceFilters(searchParams);
   const [searchInput, setSearchInput] = useState(query.search ?? "");
+  const timer = useRef<number | undefined>(undefined);
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useServices(
     organizationId,
     projectId,
@@ -29,7 +30,9 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
   );
 
   // Keep the input synchronized with URL changes, including browser back/forward.
+  // Cancel an old debounce too, otherwise it could overwrite the URL the user returned to.
   useEffect(() => {
+    window.clearTimeout(timer.current);
     setSearchInput(query.search ?? "");
   }, [query.search]);
 
@@ -49,7 +52,6 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
 
   // Wait 300ms after the last keystroke before touching the URL, so typing
   // "payments" makes one request instead of eight.
-  const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onSearchChange = (value: string) => {
     setSearchInput(value);
