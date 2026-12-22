@@ -72,3 +72,12 @@ export type Repository = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type OrganizationMember = {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: OrganizationRole;
+  joinedAt: string;
+};

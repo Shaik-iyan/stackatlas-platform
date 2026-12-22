@@ -6,6 +6,7 @@ import { useFormSubmit } from "../hooks/useFormSubmit";
 import { useCreateProject, useOrganization } from "../hooks/useOrganizations";
 import { canManageOrganization } from "../lib/permissions";
 import { getErrorMessage } from "../services/api";
+import { MembersSection } from "../components/MembersSection";
 
 function CreateProjectForm({ organizationId }: { organizationId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -124,6 +125,7 @@ export function OrganizationPage() {
         {canManage && (
           <aside>
             <CreateProjectForm organizationId={organization.id} />
+             <MembersSection organizationId={organization.id} />
           </aside>
         )}
       </div>
