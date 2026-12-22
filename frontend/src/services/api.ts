@@ -21,12 +21,22 @@ api.interceptors.request.use((config) => {
 let refreshPromise: Promise<string> | null = null;
 
 export const refreshAccessToken = (): Promise<string> => {
-  refreshPromise ??= navigator.locks
-    .request("auth-refresh", async () => {
+  refreshPromise ??= (async () => {
+    const refresh = async () => {
       const { data } = await api.post<{ token: string }>("/api/auth/refresh");
       setAccessToken(data.token);
       return data.token;
-    })
+    };
+
+    // Web Locks coordinates refreshes across tabs where supported.
+    // The shared refreshPromise still prevents duplicate refreshes in this tab.
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      return navigator.locks.request("auth-refresh", refresh);
+    }
+
+    // Older browsers do not expose navigator.locks.
+    return refresh();
+  })()
     .catch((error: unknown) => {
       clearAccessToken();
       notifyAuthExpired();
