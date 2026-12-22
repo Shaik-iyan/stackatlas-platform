@@ -20,21 +20,31 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise: Promise<string> | null = null;
 
+const performRefresh = async (): Promise<string> => {
+  const { data } = await api.post<{ token: string }>("/api/auth/refresh");
+  setAccessToken(data.token);
+  return data.token;
+};
+
 export const refreshAccessToken = (): Promise<string> => {
-  refreshPromise ??= navigator.locks
-    .request("auth-refresh", async () => {
-      const { data } = await api.post<{ token: string }>("/api/auth/refresh");
-      setAccessToken(data.token);
-      return data.token;
-    })
-    .catch((error: unknown) => {
+  refreshPromise ??= (async () => {
+    try {
+      // Web Locks prevent multiple tabs from refreshing at the same time.
+      // Browsers without Web Locks can still refresh using the shared promise
+      // above to deduplicate requests within this tab.
+      if (typeof navigator !== "undefined" && navigator.locks?.request) {
+        return await navigator.locks.request("auth-refresh", performRefresh);
+      }
+
+      return await performRefresh();
+    } catch (error) {
       clearAccessToken();
       notifyAuthExpired();
       throw error;
-    })
-    .finally(() => {
+    } finally {
       refreshPromise = null;
-    });
+    }
+  })();
 
   return refreshPromise;
 };
