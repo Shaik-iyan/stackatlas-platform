@@ -24,7 +24,7 @@ export function SignupPage() {
       onSubmit={form.onSubmit}
       footer={<>Already have an account? <Link className="text-indigo-400 hover:text-indigo-300" to="/login">Log in</Link></>}
     >
-      <Field label="Full name" name="name" type="text" autoComplete="name" required />
+      <Field label="Full name" name="name" type="text" autoComplete="name" pattern=".*\\S.*" title="Enter at least one non-space character." required />
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password (at least 8 characters)" name="password" type="password" autoComplete="new-password" minLength={8} required />
       <Field label="Organization name (optional)" name="organizationName" type="text" autoComplete="organization" />
