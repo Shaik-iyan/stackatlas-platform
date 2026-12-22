@@ -23,7 +23,7 @@ function CreateOrganizationForm() {
       className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5"
     >
       <h2 className="font-semibold">New organization</h2>
-      <Field label="Name" name="name" type="text" maxLength={100} required />
+      <Field label="Name" name="name" type="text" maxLength={100} pattern=".*\\S.*" title="Enter at least one non-space character." required />
       {form.error && (
         <p role="alert" className="text-sm text-red-400">{form.error}</p>
       )}
