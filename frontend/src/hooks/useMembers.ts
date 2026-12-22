@@ -7,6 +7,7 @@ import {
   updateMemberRole,
 } from "../services/memberService";
 import type { AssignableRole } from "../types/api";
+import { TEAMS_KEY } from "./useTeams";
 
 const KEY = "members";
 
@@ -22,7 +23,12 @@ export function useMembers(organizationId: string) {
 
 function useRefreshMembers() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: [KEY] });
+  // Removing an org member also removes them from teams on the server.
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [KEY] }),
+      queryClient.invalidateQueries({ queryKey: [TEAMS_KEY] }),
+    ]);
 }
 
 export function useAddMember(organizationId: string) {

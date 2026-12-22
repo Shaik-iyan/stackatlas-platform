@@ -84,3 +84,29 @@ export type OrganizationMember = {
 
 export const ASSIGNABLE_ROLES = ["ADMIN", "DEVELOPER", "VIEWER"] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+export const TEAM_ROLES = ["LEAD", "MEMBER"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+export type Team = {
+  id: string;
+  name: string;
+  description: string | null;
+  organizationId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TeamSummary = Team & { _count: { members: number } };
+
+export type TeamMember = {
+  id: string;
+  userId: string;
+  role: TeamRole;
+  joinedAt: string;
+  user: { id: string; name: string; email: string };
+};
+
+export type TeamDetail = TeamSummary & { members: TeamMember[] };
+
+export type TeamInput = { name: string; description: string | null };
