@@ -8,6 +8,7 @@ import { canManageOrganization } from "../lib/permissions";
 import { readServiceFilters, SORT_OPTIONS } from "../lib/serviceQuery";
 import { getErrorMessage } from "../services/api";
 import { SERVICE_TYPES } from "../types/api";
+import { ServiceCard } from "../components/ServiceCard";
 
 const controlClass =
   "rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500";
@@ -138,22 +139,14 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
             ) : (
               <ul className="space-y-3">
                 {data.services.map((service) => (
-                  <li
-                    key={service.id}
-                    className="rounded-xl border border-slate-800 bg-slate-900/60 p-5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold">{service.name}</h3>
-                      <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs font-medium capitalize text-slate-300">
-                        {service.type.replace("_", " ").toLowerCase()}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-500">{service.slug}</p>
-                    {service.description && (
-                      <p className="mt-3 text-sm text-slate-400">{service.description}</p>
-                    )}
-                  </li>
-                ))}
+  <ServiceCard
+    key={service.id}
+    organizationId={organizationId}
+    projectId={projectId}
+    service={service}
+    canManage={canManage}
+  />
+))}
               </ul>
             )}
 
