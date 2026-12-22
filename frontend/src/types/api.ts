@@ -57,3 +57,18 @@ export type ServiceQuery = {
   sortBy: "name" | "createdAt" | "updatedAt";
   order: "asc" | "desc";
 };
+
+export type RepositoryProvider = "GITHUB" | "GITLAB" | "BITBUCKET" | "OTHER";
+
+export type Repository = {
+  id: string;
+  name: string;
+  fullName: string;
+  url: string;
+  provider: RepositoryProvider;
+  description: string | null;
+  defaultBranch: string;
+  projectId: string;
+  createdAt: string;
+  updatedAt: string;
+};

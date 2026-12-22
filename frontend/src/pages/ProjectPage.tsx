@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { CreateServiceForm } from "../components/CreateServiceForm";
 import { Pagination } from "../components/Pagination";
@@ -8,6 +8,8 @@ import { canManageOrganization } from "../lib/permissions";
 import { readServiceFilters, SORT_OPTIONS } from "../lib/serviceQuery";
 import { getErrorMessage } from "../services/api";
 import { SERVICE_TYPES } from "../types/api";
+import { ServiceCard } from "../components/ServiceCard";
+import { RepositoriesSection } from "../components/RepositoriesSection";
 
 const controlClass =
   "rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500";
@@ -21,11 +23,17 @@ type SectionProps = {
 function ServicesSection({ organizationId, projectId, canManage }: SectionProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, sort } = readServiceFilters(searchParams);
+  const [searchInput, setSearchInput] = useState(query.search ?? "");
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useServices(
     organizationId,
     projectId,
     query
   );
+
+  // Keep the input synchronized with URL changes, including browser back/forward.
+  useEffect(() => {
+    setSearchInput(query.search ?? "");
+  }, [query.search]);
 
   // Changing any filter returns to page 1, otherwise you could end up on
   // "page 5" of a result set that now only has 2 pages.
@@ -46,6 +54,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onSearchChange = (value: string) => {
+    setSearchInput(value);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(
       () => updateParams({ search: value.trim() || null }),
@@ -61,7 +70,7 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
             type="search"
             aria-label="Search services"
             placeholder="Search services…"
-            defaultValue={query.search ?? ""}
+            value={searchInput}
             onChange={(event) => onSearchChange(event.target.value)}
             className={`${controlClass} min-w-48 flex-1`}
           />
@@ -131,28 +140,21 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
             ) : (
               <ul className="space-y-3">
                 {data.services.map((service) => (
-                  <li
-                    key={service.id}
-                    className="rounded-xl border border-slate-800 bg-slate-900/60 p-5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold">{service.name}</h3>
-                      <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs font-medium capitalize text-slate-300">
-                        {service.type.replace("_", " ").toLowerCase()}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-500">{service.slug}</p>
-                    {service.description && (
-                      <p className="mt-3 text-sm text-slate-400">{service.description}</p>
-                    )}
-                  </li>
-                ))}
+  <ServiceCard
+    key={service.id}
+    organizationId={organizationId}
+    projectId={projectId}
+    service={service}
+    canManage={canManage}
+  />
+))}
               </ul>
             )}
 
             <Pagination
               page={data.pagination.currentPage}
               totalPages={data.pagination.totalPages}
+              disabled={isPlaceholderData}
               onChange={(page) => updateParams({ page: String(page) }, true)}
             />
           </div>
@@ -215,6 +217,7 @@ export function ProjectPage() {
         projectId={project.id}
         canManage={canManageOrganization(role)}
       />
+      <RepositoriesSection organizationId={org.id} projectId={project.id} />
     </>
   );
 }
