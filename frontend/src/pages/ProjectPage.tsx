@@ -9,6 +9,7 @@ import { readServiceFilters, SORT_OPTIONS } from "../lib/serviceQuery";
 import { getErrorMessage } from "../services/api";
 import { SERVICE_TYPES } from "../types/api";
 import { ServiceCard } from "../components/ServiceCard";
+import { RepositoriesSection } from "../components/RepositoriesSection";
 
 const controlClass =
   "rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500";
@@ -216,6 +217,7 @@ export function ProjectPage() {
         projectId={project.id}
         canManage={canManageOrganization(role)}
       />
+      <RepositoriesSection organizationId={org.id} projectId={project.id} />
     </>
   );
 }
