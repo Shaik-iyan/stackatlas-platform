@@ -1,10 +1,11 @@
 type Props = {
   page: number;
   totalPages: number;
+  disabled?: boolean;
   onChange: (page: number) => void;
 };
 
-export function Pagination({ page, totalPages, onChange }: Props) {
+export function Pagination({ page, totalPages, disabled = false, onChange }: Props) {
   if (totalPages <= 1) return null;
 
   const button =
@@ -12,13 +13,21 @@ export function Pagination({ page, totalPages, onChange }: Props) {
 
   return (
     <nav aria-label="Pagination" className="mt-6 flex items-center justify-between">
-      <button className={button} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+      <button
+        className={button}
+        disabled={disabled || page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
         ← Previous
       </button>
       <span className="text-sm text-slate-400">
         Page {page} of {totalPages}
       </span>
-      <button className={button} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+      <button
+        className={button}
+        disabled={disabled || page >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
         Next →
       </button>
     </nav>
