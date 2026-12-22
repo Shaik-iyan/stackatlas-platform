@@ -26,3 +26,10 @@ export const createService = async (
   );
   return data.service;
 };
+export const deleteService = async (
+  organizationId: string,
+  projectId: string,
+  serviceId: string
+): Promise<void> => {
+  await api.delete(`${base(organizationId, projectId)}/${serviceId}`);
+};
