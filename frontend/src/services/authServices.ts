@@ -56,3 +56,9 @@ export const requestPasswordReset = async (email: string): Promise<string> => {
 export const resetPassword = async (token: string, newPassword: string): Promise<void> => {
   await api.post("/api/auth/reset-password", { token, newPassword });
 };
+
+export const logoutAllDevices = async (): Promise<void> => {
+  await api.post("/api/auth/logout-all");
+  // Cleared only after success, so a failed request can be retried.
+  clearAccessToken();
+};
