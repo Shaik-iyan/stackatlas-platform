@@ -39,3 +39,22 @@ export const createProject = async (
   );
   return data.project;
 };
+
+export const updateProject = async (
+  organizationId: string,
+  projectId: string,
+  input: ProjectInput
+): Promise<Project> => {
+  const { data } = await api.patch<{ project: Project }>(
+    `/api/organizations/${organizationId}/projects/${projectId}`,
+    input
+  );
+  return data.project;
+};
+
+export const deleteProject = async (
+  organizationId: string,
+  projectId: string
+): Promise<void> => {
+  await api.delete(`/api/organizations/${organizationId}/projects/${projectId}`);
+};
