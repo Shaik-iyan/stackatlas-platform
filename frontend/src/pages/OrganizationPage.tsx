@@ -1,57 +1,26 @@
-import { useRef } from "react";
 import { Link, useParams } from "react-router";
-import { Field } from "../components/AuthForm";
 import { RoleBadge } from "../components/RoleBadge";
 import { OrganizationSettings } from "../components/OrganizationSettings";
-import { useFormSubmit } from "../hooks/useFormSubmit";
 import { useCreateProject, useOrganization } from "../hooks/useOrganizations";
 import { canManageOrganization } from "../lib/permissions";
 import { getErrorMessage } from "../services/api";
 import { MembersSection } from "../components/MembersSection";
 import { TeamsSection } from "../components/TeamsSection";
+import { ProjectForm } from "../components/ProjectForm";
 import { ProjectCard } from "../components/ProjectCard";
 
 function CreateProjectForm({ organizationId }: { organizationId: string }) {
-  const formRef = useRef<HTMLFormElement>(null);
   const create = useCreateProject(organizationId);
 
-  const form = useFormSubmit(async (data) => {
-    const description = String(data.get("description") ?? "").trim();
-    await create.mutateAsync({
-      name: String(data.get("name")).trim(),
-      description: description || undefined,
-    });
-    formRef.current?.reset();
-  });
-
   return (
-    <form
-      ref={formRef}
-      onSubmit={form.onSubmit}
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5"
-    >
+    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
       <h2 className="font-semibold">New project</h2>
-      <Field label="Name" name="name" type="text" maxLength={100} required />
-      <label className="block text-sm text-slate-300">
-        Description (optional)
-        <textarea
-          name="description"
-          rows={3}
-          maxLength={1000}
-          className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white outline-none focus:border-indigo-500"
-        />
-      </label>
-      {form.error && (
-        <p role="alert" className="text-sm text-red-400">{form.error}</p>
-      )}
-      <button
-        type="submit"
-        disabled={form.pending}
-        className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {form.pending ? "Creating…" : "Create project"}
-      </button>
-    </form>
+      <ProjectForm
+        onSave={async (input) => {
+          await create.mutateAsync(input);
+        }}
+      />
+    </div>
   );
 }
 
@@ -123,11 +92,12 @@ export function OrganizationPage() {
         {canManage && (
           <aside>
             <CreateProjectForm organizationId={organization.id} />
-            <MembersSection organizationId={organization.id} role={role} />
-            <TeamsSection organizationId={organization.id} role={role} />
           </aside>
         )}
       </div>
+
+      <MembersSection organizationId={organization.id} role={role} />
+      <TeamsSection organizationId={organization.id} role={role} />
     </>
   );
 }
