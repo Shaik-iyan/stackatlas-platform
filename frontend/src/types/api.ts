@@ -17,7 +17,7 @@ export type Project = {
   createdAt: string;
 };
 
-export type OrganizationDetail = Organization & { projects: Project[] };
+export type OrganizationDetail = Organization & { projects: Project[] };\n\nexport type ProjectInput = { name: string; description: string | null };
 
 export const SERVICE_TYPES = [
   "API",
