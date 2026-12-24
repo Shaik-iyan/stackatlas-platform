@@ -20,20 +20,37 @@ type SectionProps = {
   canManage: boolean;
 };
 
+type ServiceSearchInputProps = {
+  initialValue: string;
+  onSearchChange: (value: string) => void;
+};
+
+function ServiceSearchInput({ initialValue, onSearchChange }: ServiceSearchInputProps) {
+  const [value, setValue] = useState(initialValue);
+
+  return (
+    <input
+      type="search"
+      aria-label="Search services"
+      placeholder="Search services…"
+      value={value}
+      onChange={(event) => {
+        setValue(event.target.value);
+        onSearchChange(event.target.value);
+      }}
+      className={`${controlClass} min-w-48 flex-1`}
+    />
+  );
+}
+
 function ServicesSection({ organizationId, projectId, canManage }: SectionProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, sort } = readServiceFilters(searchParams);
-  const [searchInput, setSearchInput] = useState(query.search ?? "");
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useServices(
     organizationId,
     projectId,
     query
   );
-
-  // Keep the input synchronized with URL changes, including browser back/forward.
-  useEffect(() => {
-    setSearchInput(query.search ?? "");
-  }, [query.search]);
 
   // Changing any filter returns to page 1, otherwise you could end up on
   // "page 5" of a result set that now only has 2 pages.
@@ -54,7 +71,6 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onSearchChange = (value: string) => {
-    setSearchInput(value);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(
       () => updateParams({ search: value.trim() || null }),
@@ -66,13 +82,10 @@ function ServicesSection({ organizationId, projectId, canManage }: SectionProps)
     <div className={`mt-8 grid gap-8 ${canManage ? "lg:grid-cols-[1fr_20rem]" : ""}`}>
       <section>
         <div className="mb-4 flex flex-wrap gap-3">
-          <input
-            type="search"
-            aria-label="Search services"
-            placeholder="Search services…"
-            value={searchInput}
-            onChange={(event) => onSearchChange(event.target.value)}
-            className={`${controlClass} min-w-48 flex-1`}
+          <ServiceSearchInput
+            key={query.search ?? ""}
+            initialValue={query.search ?? ""}
+            onSearchChange={onSearchChange}
           />
           <select
             aria-label="Filter by type"
