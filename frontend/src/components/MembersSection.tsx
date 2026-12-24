@@ -1,6 +1,6 @@
 import { AddMemberForm } from "./AddMemberForm";
 import { MemberRow } from "./MemberRow";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { useMembers } from "../hooks/useMembers";
 import { canManageOrganization } from "../lib/permissions";
 import { getErrorMessage } from "../services/api";
