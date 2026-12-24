@@ -28,9 +28,6 @@ export function useCreateRepository(organizationId: string, projectId: string) {
   return useMutation({
     mutationFn: (input: RepositoryInput) =>
       createRepository(organizationId, projectId, input),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: [KEY, undefined, organizationId, projectId],
-      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
   });
 }
