@@ -13,14 +13,16 @@ export function AddRepositoryForm({ organizationId, projectId }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const [urlError, setUrlError] = useState("");
   const create = useCreateRepository(organizationId, projectId);
+  const urlChanged = url !== repository?.url;
+const parsed = urlChanged ? parseRepositoryUrl(url) : null;
+// show an error if a changed URL can't be parsed, then:
+await onSave({ ...parsed, defaultBranch, description });
 
   const form = useFormSubmit(async (data) => {
     const repository = parseRepositoryUrl(String(data.get("url") ?? ""));
 
     if (!repository) {
-      setUrlError(
-        "Enter a valid repository URL, such as https://github.com/owner/repo"
-      );
+      setUrlError("Enter a valid repository URL, such as https://github.com/owner/repo");
       return;
     }
 
