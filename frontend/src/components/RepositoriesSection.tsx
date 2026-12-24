@@ -1,4 +1,4 @@
-import { AddRepositoryForm } from "./AddRepositoryForm";
+import { AddRepositoryForm } from "./RepositoryForm";
 import { useRepositories } from "../hooks/useRepositories";
 import { getErrorMessage } from "../services/api";
 

@@ -24,3 +24,23 @@ export const createRepository = async (
   );
   return data.repository;
 };
+export const updateRepository = async (
+  organizationId: string,
+  projectId: string,
+  repositoryId: string,
+  input: Partial<RepositoryInput>
+): Promise<Repository> => {
+  const { data } = await api.patch<{ repository: Repository }>(
+    `${base(organizationId, projectId)}/${repositoryId}`,
+    input
+  );
+  return data.repository;
+};
+
+export const deleteRepository = async (
+  organizationId: string,
+  projectId: string,
+  repositoryId: string
+): Promise<void> => {
+  await api.delete(`${base(organizationId, projectId)}/${repositoryId}`);
+};
