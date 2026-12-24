@@ -2,8 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import {
   createOrganization,
-  getOrganizations,getOrganization,createProject
-} from "../services/organizationService"
+  createProject,
+  deleteProject,
+  getOrganization,
+  getOrganizations,
+  updateProject,
+} from "../services/organizationService";
+import type { ProjectInput } from "../types/api";
 
 const KEY = "organizations";
 
@@ -43,5 +48,24 @@ export function useCreateProject(organizationId: string) {
     mutationFn: (input: { name: string; description?: string }) =>
       createProject(organizationId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useUpdateProject(organizationId: string, projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ProjectInput) =>
+      updateProject(organizationId, projectId, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useDeleteProject(organizationId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (projectId: string) => deleteProject(organizationId, projectId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
   });
 }
