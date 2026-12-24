@@ -1,7 +1,7 @@
 import api from "./api";
 import type { Organization,  OrganizationDetail,
   OrganizationRole,OrganizationWithRole,
-  Project, } from "../types/api";
+  Project, ProjectInput } from "../types/api";
 
 export const getOrganizations = async (): Promise<OrganizationWithRole[]> => {
   const { data } = await api.get<{ organizations: OrganizationWithRole[] }>(
