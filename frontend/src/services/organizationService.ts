@@ -35,7 +35,7 @@ export const getOrganization = async (
 
 export const createProject = async (
   organizationId: string,
-  input: { name: string; description?: string }
+  input: ProjectInput
 ): Promise<Project> => {
   const { data } = await api.post<{ project: Project }>(
     `/api/organizations/${organizationId}/projects`,
