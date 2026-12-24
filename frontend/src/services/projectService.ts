@@ -26,6 +26,7 @@ export const createService = async (
   );
   return data.service;
 };
+
 export const deleteService = async (
   organizationId: string,
   projectId: string,
@@ -33,6 +34,7 @@ export const deleteService = async (
 ): Promise<void> => {
   await api.delete(`${base(organizationId, projectId)}/${serviceId}`);
 };
+
 export const updateService = async (
   organizationId: string,
   projectId: string,
@@ -42,6 +44,17 @@ export const updateService = async (
   const { data } = await api.patch<{ service: Service }>(
     `${base(organizationId, projectId)}/${serviceId}`,
     input
+  );
+  return data.service;
+};
+
+export const getService = async (
+  organizationId: string,
+  projectId: string,
+  serviceId: string
+): Promise<Service> => {
+  const { data } = await api.get<{ service: Service }>(
+    `${base(organizationId, projectId)}/${serviceId}`
   );
   return data.service;
 };
