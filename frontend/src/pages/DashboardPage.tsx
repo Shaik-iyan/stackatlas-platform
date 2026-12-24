@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Link } from "react-router";
 import { Field } from "../components/AuthForm";
 import { RoleBadge } from "../components/RoleBadge";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { useFormSubmit } from "../hooks/useFormSubmit";
 import { useCreateOrganization, useOrganizations } from "../hooks/useOrganizations";
 import { getErrorMessage } from "../services/api";
