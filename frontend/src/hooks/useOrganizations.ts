@@ -47,7 +47,7 @@ export function useCreateProject(organizationId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { name: string; description?: string }) =>
+    mutationFn: (input: ProjectInput) =>
       createProject(organizationId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
   });
