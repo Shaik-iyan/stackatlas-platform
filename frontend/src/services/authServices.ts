@@ -1,5 +1,5 @@
 import api from "./api";
-import { setAccessToken ,clearAccessToken} from "./token";
+import { setAccessToken, clearAccessToken } from "./token";
 
 export { refreshAccessToken } from "./api";
 
@@ -46,4 +46,13 @@ export const logoutUser = async () => {
   } finally {
     clearAccessToken();
   }
+};
+
+export const requestPasswordReset = async (email: string): Promise<string> => {
+  const { data } = await api.post<{ message: string }>("/api/auth/forgot-password", { email });
+  return data.message;
+};
+
+export const resetPassword = async (token: string, newPassword: string): Promise<void> => {
+  await api.post("/api/auth/reset-password", { token, newPassword });
 };
