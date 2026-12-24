@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {type OrganizationWithRole } from "../types/api";  
 import { useAuth } from "../context/useAuth";
 import {
   createOrganization,
   createProject,
+  deleteOrganization,
   deleteProject,
   getOrganization,
   getOrganizations,
+  updateOrganization,
   updateProject,
 } from "../services/organizationService";
-import type { ProjectInput } from "../types/api";
+import type { OrganizationWithRole, ProjectInput } from "../types/api";
 
 const KEY = "organizations";
 
@@ -67,9 +68,28 @@ export function useDeleteProject(organizationId: string) {
 
   return useMutation({
     mutationFn: (projectId: string) => deleteProject(organizationId, projectId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useUpdateOrganization(organizationId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (name: string) => updateOrganization(organizationId, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useDeleteOrganization(organizationId: string) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: () => deleteOrganization(organizationId),
     onSuccess: () =>
-  queryClient.setQueryData<OrganizationWithRole[]>([KEY, user?.id], (list) =>
-    list?.filter((org) => org.id !== organizationId)
-  ),
+      queryClient.setQueryData<OrganizationWithRole[]>([KEY, user?.id], (list) =>
+        list?.filter((org) => org.id !== organizationId)
+      ),
   });
 }
