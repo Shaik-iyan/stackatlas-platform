@@ -1,8 +1,14 @@
-import { useQuery,useQueryClient,useMutation } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
-import { getRepositories } from "../services/repositoryService";
-import {type RepositoryInput} from "../types/api";
-import { createRepository } from "../services/repositoryService";
+import {
+  createRepository,
+  getRepositories,
+} from "../services/repositoryService";
+import type { RepositoryInput } from "../types/api";
 
 const KEY = "repositories";
 
@@ -12,15 +18,19 @@ export function useRepositories(organizationId: string, projectId: string) {
   return useQuery({
     queryKey: [KEY, user?.id, organizationId, projectId],
     queryFn: () => getRepositories(organizationId, projectId),
-    enabled: user !== null,
+    enabled: user !== null && organizationId !== "" && projectId !== "",
   });
 }
+
 export function useCreateRepository(organizationId: string, projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: RepositoryInput) =>
       createRepository(organizationId, projectId, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: [KEY, undefined, organizationId, projectId],
+      }),
   });
 }
