@@ -1,12 +1,18 @@
+import { AddRepositoryForm } from "./RepositoryForm";
 import { useRepositories } from "../hooks/useRepositories";
 import { getErrorMessage } from "../services/api";
 
 type Props = {
   organizationId: string;
   projectId: string;
+  canManage: boolean;
 };
 
-export function RepositoriesSection({ organizationId, projectId }: Props) {
+export function RepositoriesSection({
+  organizationId,
+  projectId,
+  canManage,
+}: Props) {
   const { data, isPending, isError, error, refetch } = useRepositories(
     organizationId,
     projectId
@@ -15,6 +21,13 @@ export function RepositoriesSection({ organizationId, projectId }: Props) {
   return (
     <section className="mt-12">
       <h2 className="mb-4 text-lg font-semibold">Repositories</h2>
+
+      {canManage && (
+        <AddRepositoryForm
+          organizationId={organizationId}
+          projectId={projectId}
+        />
+      )}
 
       {isPending && <p className="text-slate-400">Loading repositories…</p>}
 

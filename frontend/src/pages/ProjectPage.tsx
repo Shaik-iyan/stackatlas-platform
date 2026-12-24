@@ -217,7 +217,11 @@ export function ProjectPage() {
         projectId={project.id}
         canManage={canManageOrganization(role)}
       />
-      <RepositoriesSection organizationId={org.id} projectId={project.id} />
+      <RepositoriesSection
+        organizationId={org.id}
+        projectId={project.id}
+        canManage={canManageOrganization(role)}
+      />
     </>
   );
 }

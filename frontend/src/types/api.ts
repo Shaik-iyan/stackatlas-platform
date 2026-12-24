@@ -19,6 +19,8 @@ export type Project = {
 
 export type OrganizationDetail = Organization & { projects: Project[] };
 
+export type ProjectInput = { name: string; description: string | null };
+
 export const SERVICE_TYPES = [
   "API",
   "WEB_APP",
@@ -81,3 +83,37 @@ export type OrganizationMember = {
   role: OrganizationRole;
   joinedAt: string;
 };
+
+export const ASSIGNABLE_ROLES = ["ADMIN", "DEVELOPER", "VIEWER"] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+export const TEAM_ROLES = ["LEAD", "MEMBER"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+export type Team = {
+  id: string;
+  name: string;
+  description: string | null;
+  organizationId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TeamSummary = Team & { _count: { members: number } };
+
+export type TeamMember = {
+  id: string;
+  userId: string;
+  role: TeamRole;
+  joinedAt: string;
+  user: { id: string; name: string; email: string };
+};
+
+export type TeamDetail = TeamSummary & { members: TeamMember[] };
+
+export type TeamInput = { name: string; description: string | null };
+
+export type RepositoryInput = Pick<
+  Repository,
+  "name" | "fullName" | "url" | "provider" | "defaultBranch" | "description"
+>;

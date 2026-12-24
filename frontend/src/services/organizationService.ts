@@ -1,7 +1,7 @@
 import api from "./api";
 import type { Organization,  OrganizationDetail,
   OrganizationRole,OrganizationWithRole,
-  Project, } from "../types/api";
+  Project, ProjectInput } from "../types/api";
 
 export const getOrganizations = async (): Promise<OrganizationWithRole[]> => {
   const { data } = await api.get<{ organizations: OrganizationWithRole[] }>(
@@ -38,4 +38,23 @@ export const createProject = async (
     input
   );
   return data.project;
+};
+
+export const updateProject = async (
+  organizationId: string,
+  projectId: string,
+  input: ProjectInput
+): Promise<Project> => {
+  const { data } = await api.patch<{ project: Project }>(
+    `/api/organizations/${organizationId}/projects/${projectId}`,
+    input
+  );
+  return data.project;
+};
+
+export const deleteProject = async (
+  organizationId: string,
+  projectId: string
+): Promise<void> => {
+  await api.delete(`/api/organizations/${organizationId}/projects/${projectId}`);
 };
