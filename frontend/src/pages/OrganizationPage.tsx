@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Link, useParams } from "react-router";
 import { Field } from "../components/AuthForm";
 import { RoleBadge } from "../components/RoleBadge";
+import { OrganizationSettings } from "../components/OrganizationSettings";
 import { useFormSubmit } from "../hooks/useFormSubmit";
 import { useCreateProject, useOrganization } from "../hooks/useOrganizations";
 import { canManageOrganization } from "../lib/permissions";
@@ -86,6 +87,15 @@ export function OrganizationPage() {
       </div>
       <p className="mt-1 text-sm text-slate-500">{organization.slug}</p>
 
+      {canManage && (
+        <OrganizationSettings
+          key={organization.id}
+          organizationId={organization.id}
+          name={organization.name}
+          role={role}
+        />
+      )}
+
       <div className={`mt-8 grid gap-8 ${canManage ? "lg:grid-cols-[1fr_20rem]" : ""}`}>
         <section>
           <h2 className="mb-4 text-lg font-semibold">
@@ -113,8 +123,8 @@ export function OrganizationPage() {
         {canManage && (
           <aside>
             <CreateProjectForm organizationId={organization.id} />
-             <MembersSection organizationId={organization.id} role={role} />
-             <TeamsSection organizationId={organization.id} role={role} />
+            <MembersSection organizationId={organization.id} role={role} />
+            <TeamsSection organizationId={organization.id} role={role} />
           </aside>
         )}
       </div>
