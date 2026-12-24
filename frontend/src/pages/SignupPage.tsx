@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { AuthForm, Field } from "../components/AuthForm";
 import { useFormSubmit } from "../hooks/useFormSubmit";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 export function SignupPage() {
   const { signup, login } = useAuth();
