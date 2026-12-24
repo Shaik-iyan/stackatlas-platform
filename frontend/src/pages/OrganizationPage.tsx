@@ -104,7 +104,7 @@ export function OrganizationPage() {
                   project={project}
                   canManage={canManage}
                 />
-              ))}}
+              ))}
             </ul>
           )}
         </section>
