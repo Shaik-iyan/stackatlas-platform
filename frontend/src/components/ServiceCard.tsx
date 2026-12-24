@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { DeleteServiceButton } from "./DeleteServiceButton";
 import { EditServiceForm } from "./EditServiceForm";
 import type { Service } from "../types/api";
@@ -25,7 +26,14 @@ export function ServiceCard({ organizationId, projectId, service, canManage }: P
       ) : (
         <>
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-semibold">{service.name}</h3>
+            <h3 className="font-semibold">
+              <Link
+                to={`/orgs/${organizationId}/projects/${projectId}/services/${service.id}`}
+                className="hover:text-indigo-300"
+              >
+                {service.name}
+              </Link>
+            </h3>
             <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs font-medium capitalize text-slate-300">
               {service.type.replace("_", " ").toLowerCase()}
             </span>
