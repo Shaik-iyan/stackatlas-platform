@@ -20,6 +20,7 @@ type Props = ComponentProps<"form"> & {
   error: string;
   pending: boolean;
   footer: ReactNode;
+  submitLabel?: string;
 };
 
 export function AuthForm({
@@ -27,6 +28,7 @@ export function AuthForm({
   error,
   pending,
   footer,
+  submitLabel,
   children,
   ...form
 }: Props) {
@@ -41,7 +43,7 @@ export function AuthForm({
           disabled={pending}
           className="w-full rounded-lg bg-indigo-600 py-2 font-semibold transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {pending ? "Please wait…" : title}
+          {pending ? "Please wait…" : submitLabel ?? title}
         </button>
         <p className="text-sm text-slate-400">{footer}</p>
       </form>
