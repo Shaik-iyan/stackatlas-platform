@@ -110,3 +110,8 @@ export type TeamMember = {
 export type TeamDetail = TeamSummary & { members: TeamMember[] };
 
 export type TeamInput = { name: string; description: string | null };
+
+export type RepositoryInput = Pick<
+  Repository,
+  "name" | "fullName" | "url" | "provider" | "defaultBranch" | "description"
+>;

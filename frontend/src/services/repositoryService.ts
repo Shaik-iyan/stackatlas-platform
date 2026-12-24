@@ -1,5 +1,5 @@
 import api from "./api";
-import type { Repository } from "../types/api";
+import type { Repository,RepositoryInput } from "../types/api";
 
 const base = (organizationId: string, projectId: string) =>
   `/api/organizations/${organizationId}/projects/${projectId}/repositories`;
@@ -12,4 +12,15 @@ export const getRepositories = async (
     base(organizationId, projectId)
   );
   return data.repositories;
+};
+export const createRepository = async (
+  organizationId: string,
+  projectId: string,
+  input: RepositoryInput
+): Promise<Repository> => {
+  const { data } = await api.post<{ repository: Repository }>(
+    base(organizationId, projectId),
+    input
+  );
+  return data.repository;
 };
