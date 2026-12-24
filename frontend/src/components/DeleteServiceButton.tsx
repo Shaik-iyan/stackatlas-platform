@@ -7,9 +7,10 @@ type Props = {
   organizationId: string;
   projectId: string;
   service: Service;
+  onDeleted?: () => void;
 };
 
-export function DeleteServiceButton({ organizationId, projectId, service }: Props) {
+export function DeleteServiceButton({ organizationId, projectId, service, onDeleted }: Props) {
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteService(organizationId, projectId);
 
@@ -32,7 +33,7 @@ export function DeleteServiceButton({ organizationId, projectId, service }: Prop
       <button
         type="button"
         disabled={remove.isPending}
-        onClick={() => remove.mutate(service.id)}
+        onClick={() => remove.mutate(service.id, { onSuccess: onDeleted })}
         className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold hover:bg-red-500 disabled:opacity-50"
       >
         {remove.isPending ? "Deleting…" : "Yes, delete"}
