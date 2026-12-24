@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useRef, useState } from "react";
 import { Field } from "./AuthForm";
 import { useFormSubmit } from "../hooks/useFormSubmit";
@@ -91,3 +92,7 @@ await onSave({ ...parsed, defaultBranch, description });
     </form>
   );
 }
+=======
+// Keep the legacy import path working while the implementation lives in AddRepositoryForm.
+export { AddRepositoryForm } from "./AddRepositoryForm";
+>>>>>>> a168f1f4edb61fbfe26f04682b4854d4bce7e95c
