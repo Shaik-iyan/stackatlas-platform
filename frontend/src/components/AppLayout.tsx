@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router";
+import { LogoutAllButton } from "./LogoutAllButton";
 import { useAuth } from "../context/useAuth";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -12,7 +13,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="border-b border-slate-800">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <div className="flex items-center gap-6">
             <Link to="/dashboard" className="text-lg font-bold tracking-tight">
               StackAtlas
@@ -25,6 +26,7 @@ export function AppLayout() {
           </div>
           <div className="flex items-center gap-4">
             <span className="hidden text-sm text-slate-400 sm:inline">{user?.email}</span>
+            <LogoutAllButton />
             <button
               onClick={() => void logout()}
               className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"

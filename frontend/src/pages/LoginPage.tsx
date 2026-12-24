@@ -19,6 +19,9 @@ export function LoginPage() {
     >
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+      <Link className="block text-sm text-indigo-400 hover:text-indigo-300" to="/forgot-password">
+        Forgot password?
+      </Link>
     </AuthForm>
   );
 }

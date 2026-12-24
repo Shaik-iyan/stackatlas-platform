@@ -4,6 +4,7 @@ import {
   loginUser,
   signupUser,
   logoutUser,
+  logoutAllDevices,
   refreshAccessToken,
   getCurrentUser,
 } from "../services/authServices";
@@ -84,6 +85,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   };
 
+  const logoutAll = async () => {
+    await logoutAllDevices();
+    setUser(null);
+    authInitializationPromise = Promise.resolve(null);
+  };
+
   const value: AuthContextType = {
     user,
     isAuthenticated: user !== null,
@@ -91,6 +98,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     login,
     signup,
     logout,
+    logoutAll,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

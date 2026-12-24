@@ -18,6 +18,7 @@ export type AuthContextType = {
     organizationName?: string
   ) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 };
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);

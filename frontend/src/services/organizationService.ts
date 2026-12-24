@@ -1,7 +1,12 @@
 import api from "./api";
-import type { Organization,  OrganizationDetail,
-  OrganizationRole,OrganizationWithRole,
-  Project, ProjectInput } from "../types/api";
+import type {
+  Organization,
+  OrganizationDetail,
+  OrganizationRole,
+  OrganizationWithRole,
+  Project,
+  ProjectInput,
+} from "../types/api";
 
 export const getOrganizations = async (): Promise<OrganizationWithRole[]> => {
   const { data } = await api.get<{ organizations: OrganizationWithRole[] }>(
@@ -18,7 +23,6 @@ export const createOrganization = async (name: string): Promise<Organization> =>
   return data.organization;
 };
 
-
 export const getOrganization = async (
   organizationId: string
 ): Promise<{ organization: OrganizationDetail; role: OrganizationRole }> => {
@@ -31,7 +35,7 @@ export const getOrganization = async (
 
 export const createProject = async (
   organizationId: string,
-  input: { name: string; description?: string }
+  input: ProjectInput
 ): Promise<Project> => {
   const { data } = await api.post<{ project: Project }>(
     `/api/organizations/${organizationId}/projects`,
@@ -57,4 +61,15 @@ export const deleteProject = async (
   projectId: string
 ): Promise<void> => {
   await api.delete(`/api/organizations/${organizationId}/projects/${projectId}`);
+};
+
+export const updateOrganization = async (
+  organizationId: string,
+  name: string
+): Promise<void> => {
+  await api.patch(`/api/organizations/${organizationId}`, { name });
+};
+
+export const deleteOrganization = async (organizationId: string): Promise<void> => {
+  await api.delete(`/api/organizations/${organizationId}`);
 };
