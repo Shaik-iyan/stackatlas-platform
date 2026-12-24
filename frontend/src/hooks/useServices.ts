@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { createService, getServices, deleteService,updateService} from "../services/projectService";
 import type { ServiceQuery, ServiceType } from "../types/api";
 
