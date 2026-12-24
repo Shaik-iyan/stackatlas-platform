@@ -7,7 +7,8 @@ import { useCreateProject, useOrganization } from "../hooks/useOrganizations";
 import { canManageOrganization } from "../lib/permissions";
 import { getErrorMessage } from "../services/api";
 import { MembersSection } from "../components/MembersSection";
-import { TeamsSection } from "../components/TeamsSection";\nimport { ProjectCard } from "../components/ProjectCard";
+import { TeamsSection } from "../components/TeamsSection";
+import { ProjectCard } from "../components/ProjectCard";
 
 function CreateProjectForm({ organizationId }: { organizationId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
