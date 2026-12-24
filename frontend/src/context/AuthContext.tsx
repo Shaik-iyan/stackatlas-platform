@@ -1,11 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-
+import { useEffect, useState, type ReactNode } from "react";
+import { AuthContext, type AuthContextType, type User } from "./auth-context";
 import {
   loginUser,
   signupUser,
@@ -13,30 +7,7 @@ import {
   refreshAccessToken,
   getCurrentUser,
 } from "../services/authServices";
-
 import { clearAccessToken } from "../services/token";
-
-type User = {
-  id: string;
-  name: string;
-  email: string;
-};
-
-type AuthContextType = {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (
-    name: string,
-    email: string,
-    password: string,
-    organizationName?: string
-  ) => Promise<void>;
-  logout: () => Promise<void>;
-};
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -123,12 +94,4 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-  return context;
 };
